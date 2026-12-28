@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="針跡工坊">
+<title>針跡工坊：電腦刺繡打版</title>
+<style>
+:root{--ink:#1c2b33;--mute:#5b6b74;--line:#cfd8dc;--panel:#f3f6f7;--field:#fff;--act:#0b6b72;--act2:#dcecee;--warn:#8a4b00;--warnbg:#fff1d9;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:grid;grid-template:auto auto minmax(0,1fr) auto/62px minmax(0,1fr) 286px;font:14px/1.5 "PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;color:var(--ink);background:var(--panel)}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 14px;background:var(--ink);color:#fff}
+h1{font-size:17px;margin:0 10px 0 0;font-weight:600}
+h2{font-size:13px;margin:0 0 8px;font-weight:600}
+button,select,input,textarea{font:inherit;color:inherit}
+button{min-height:32px;padding:3px 11px;border:1px solid var(--line);border-radius:5px;background:var(--field);cursor:pointer}
+button:hover{border-color:var(--act)}button:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true]{background:var(--act2);border-color:var(--act);color:#064a4f}
+:focus-visible{outline:2px solid var(--act);outline-offset:2px}
+header button{background:#2b3e48;color:#fff;border-color:#4b616c}header :focus-visible{outline-color:#fff}
+header .go{background:#fff;color:var(--ink);font-weight:600}
+header input,header select{min-height:32px;border-radius:5px;border:1px solid #4b616c;background:#2b3e48;color:#fff;padding:2px 8px}
+.sp{flex:1}
+aside{overflow:auto;min-width:0;border-left:1px solid var(--line);display:flex;flex-direction:column}
+.row{display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.f{display:grid;grid-template-columns:1fr 92px;align-items:center;gap:8px;margin-bottom:7px}
+.f input,.f select,textarea,.row input[type=number],.row select{width:100%;min-height:32px;border:1px solid var(--line);border-radius:5px;background:var(--field);padding:2px 6px}
+.f input[type=color]{padding:2px}.f input[type=checkbox]{width:18px;min-height:18px;justify-self:end;accent-color:var(--act)}
+.f[hidden]{display:none}.f.w{grid-template-columns:72px 1fr}
+textarea{resize:vertical;display:block;margin-bottom:7px}.f textarea{margin:0}
+#props .row{margin-bottom:9px}
+#list{list-style:none;margin:0;padding:2px;max-height:38vh;overflow:auto;border:1px solid var(--line);border-radius:5px;background:var(--field)}#list .layer{font-weight:600;background:var(--panel);margin-top:2px}#list .act{box-shadow:inset 3px 0 var(--act)}#list .ob{padding-left:16px}#list small{color:var(--mute);font-weight:400}#list .s svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;display:block;margin:auto}#list .dim{opacity:.35}#list .drag{opacity:.4}#list li{user-select:none;-webkit-user-select:none}#list [data-drop=up]{border-top:2px solid var(--act)}#list [data-drop=dn]{border-bottom:2px solid var(--act)}
+#list li{display:flex;align-items:center;gap:2px;border-radius:5px;padding:2px}
+#list li.on{background:var(--act2)}
+#list .n{flex:1;min-width:0;display:flex;gap:7px;align-items:center;text-align:left;border:0;background:none;padding:2px 5px}
+#list .n span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list i{width:15px;height:15px;border-radius:3px;border:1px solid #0004;flex:none}
+#list .s{min-height:28px;width:26px;padding:0;border:0;background:none;color:var(--mute)}
+main{display:flex;flex-direction:column;min-width:0;min-height:0;background:#dfe5e7}
+#stage{position:relative;flex:1;min-height:0;overflow:hidden}
+main{position:relative}#help{position:absolute;z-index:3;top:58px;right:8px;max-width:min(430px,92%);margin:0;padding:12px 14px;background:var(--field);border:1px solid var(--act);border-radius:7px;box-shadow:0 3px 14px #0003;font-size:14px;line-height:1.7}#help[hidden]{display:none}
+#opts{display:flex;align-items:center;gap:0 8px;padding:0 8px;height:54px;overflow:auto hidden;scrollbar-width:thin;white-space:nowrap;background:var(--field);border-bottom:1px solid var(--line);font-size:13px}#opts label{display:flex;align-items:center;gap:5px}#opts>*{flex:none}#opts input[type=range]{width:62px}#opts button{padding-inline:9px}#opts select{max-width:112px}#opts input[type=number]{width:54px}#opts span.tip{color:var(--mute);flex:1 1 0;min-width:0;white-space:normal;line-height:1.4;max-height:2.8em;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}#opts .q{position:sticky;right:0;background:var(--field)}
+#opts input,#opts select{min-height:30px;border:1px solid var(--line);border-radius:5px;background:var(--field)}#opts input[type=color]{width:40px;padding:2px}#opts input[type=checkbox]{min-height:0;width:17px;height:17px;accent-color:var(--act)}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#hint{position:absolute;left:36px;right:10px;top:30px;pointer-events:none;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+#hint div{background:var(--field);padding:4px 10px;border-radius:5px;border:1px solid var(--line)}#hint .warn{background:var(--warnbg);color:var(--warn);border-color:#e8c78e}
+#view{position:absolute;right:10px;left:220px;bottom:10px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px;pointer-events:none}#view button{pointer-events:auto}
+footer{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:7px 14px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+footer input[type=range]{flex:1;min-width:140px;accent-color:var(--act)}
+#seq{display:flex;gap:4px;flex-wrap:wrap}#seq i{width:18px;height:18px;border-radius:3px;border:1px solid #0004}
+p{margin:0 0 8px;color:var(--mute);font-size:13px}
+header{padding:5px 12px}h1{font-size:16px}.ic{width:34px;padding:0;display:grid;place-items:center}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;flex:none;display:block}
+.rb{position:absolute;bottom:26px;z-index:2;width:28px;height:62px;padding:0;font-size:22px;border-color:var(--act);color:var(--act);box-shadow:0 0 8px #0003}.rb[hidden]{display:none}#rbL{left:3px}#rbR{right:3px}
+#ribbon{position:relative;grid-column:1/-1;min-width:0;background:var(--field);border-bottom:1px solid var(--line)}
+#tabs{display:flex;background:var(--ink);padding:0 8px;overflow-x:auto}#tabs button{min-height:30px;padding:2px 16px;border:0;border-radius:5px 5px 0 0;background:none;color:#fff;white-space:nowrap}#tabs button:hover{background:#2b3e48}#tabs button[aria-selected=true]{background:var(--field);color:var(--ink);font-weight:600}#tabs :focus-visible{outline-color:#fff;outline-offset:-3px}
+#panels{height:116px;overflow-x:auto;overflow-y:hidden}.rp{display:flex;height:100%;padding:6px 4px 3px}.rp[hidden]{display:none}
+.gp{display:flex;flex-direction:column;justify-content:space-between;gap:2px;padding:0 10px;border-right:1px solid var(--line);flex:none}.gp>b{font-weight:400;font-size:12px;color:var(--mute);text-align:center;white-space:nowrap}
+.gb{display:grid;grid-template-rows:repeat(3,27px);grid-auto-flow:column;gap:2px 10px;align-content:start;font-size:13px}.gb.one{display:block;width:190px}.gb.one p{margin:0 0 4px}.gb textarea{width:100%;margin:0;height:80px;resize:none;font-size:13px}
+.gb button{min-height:27px;padding:0 8px;display:flex;align-items:center;gap:6px;white-space:nowrap;border-color:transparent;background:none;text-align:left}.gb button svg{width:18px;height:18px}.gb button:hover{border-color:var(--act);background:var(--panel)}.gb button[aria-pressed=true]{background:var(--act2);border-color:var(--act)}.gb .pri{background:var(--act);color:#fff;justify-content:center}.gb .pri:hover{background:#084f55}
+.gb .f,.gb .f.w{margin:0;display:flex;justify-content:space-between;gap:8px;white-space:nowrap}.gb .f[hidden]{display:none}.gb .f input,.gb .f select{min-height:25px;width:70px;font-size:13px}.gb .f.w select{width:132px}.gb .f input[type=checkbox]{width:16px;min-height:16px}.gb .f input[type=color]{width:44px}
+#refOn:not([hidden]){display:flex}
+#shapes{display:grid;grid-template-rows:repeat(2,39px);grid-auto-flow:column;gap:4px}#shapes button{width:39px;min-height:0;padding:5px}#shapes svg{width:100%;height:100%;display:block;fill:none;stroke:currentColor;stroke-width:2.6}
+#tools{display:flex;flex-direction:column;gap:1px;padding:5px 4px;overflow:auto;background:var(--panel);border-right:1px solid var(--line)}
+#tools button{display:flex;flex-direction:column;align-items:center;gap:0;min-height:0;padding:3px 0 2px;border-color:transparent;background:none;font-size:11.5px;line-height:1.3;flex:none}#tools button:hover{border-color:var(--act)}#tools button[aria-pressed=true]{background:var(--act2);border-color:var(--act)}
+#tools svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.dock{min-height:0;padding:9px 11px;overflow:auto}#dkSeq{flex:0 0 52%;border-bottom:1px solid var(--line);display:flex;flex-direction:column}#dkSeq #list{flex:1 1 90px;min-height:90px;max-height:none}#dkSeq .row{gap:3px;margin-top:5px}#dkSeq .row button{min-height:26px;padding:1px 7px;font-size:12.5px}#dkAttr{flex:1 1 0;padding-top:0}
+#dkTabs{display:flex;position:sticky;top:0;z-index:1;background:var(--panel);margin:0 -11px 9px;padding:6px 11px 0;border-bottom:1px solid var(--line)}#dkTabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;min-height:30px}#dkTabs button[aria-selected=true]{border-color:var(--act);font-weight:600}
+#pal{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;margin-bottom:9px}#pal button{min-height:0;aspect-ratio:1;padding:0;border-color:#0004}#pal button[aria-pressed=true]{outline:3px solid var(--act);outline-offset:1px}
+#mine{display:grid;grid-template-columns:repeat(9,1fr);gap:4px}#mine button{min-height:0;aspect-ratio:1;padding:0;border-color:#0004}
+.nar{padding:4px 9px}
+.dlg{width:min(860px,94vw);max-height:88vh;border:1px solid var(--line);border-radius:8px;padding:0;color:var(--ink);background:var(--panel)}.dlg::backdrop{background:#1c2b3380}.dh{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:1}.dh h2{margin:0;font-size:17px}.db{padding:12px 16px 18px}.db p{max-width:68ch}.db textarea{width:100%}.db .row{align-items:center;margin:8px 0}.db .pri{background:var(--act);color:#fff}.fl{display:inline-flex;align-items:center;gap:6px}.fl input{width:auto;max-width:180px}.fl input[type=number]{width:80px}.say{margin:0;padding:0 16px;color:var(--act);font-weight:600}.say:not(:empty){padding:10px 16px 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}.card{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--field);text-align:center;overflow-wrap:anywhere}.card img,.card canvas{max-width:100%;max-height:170px;object-fit:contain}.card canvas{position:static;width:auto;height:auto;inset:auto;touch-action:auto}.db select{width:auto}.card button{min-height:28px;padding:2px 9px;font-size:13px}.card .row{justify-content:center;margin:2px 0 0}
+.lst div{padding:4px 0;border-bottom:1px solid var(--line)}.lst .bad{color:#b3261e}.chk{display:flex;gap:12px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line)}.chk p{margin:0;flex:1}.chk span{font-weight:600;flex:none}.chk.l1 span{color:#8a5300}.chk.l2 span{color:#b3261e}.chk.l0 span{color:var(--act)}
+#sheet{display:none}
+@media(max-width:1422px){#opts{flex-wrap:wrap;height:88px;align-content:center;gap:5px 8px;overflow:hidden auto}#opts span.tip{min-width:150px}#help{top:92px}}
+@media(max-height:900px) and (min-width:901px){#tools{gap:0;padding:3px 4px}#tools button{padding:1px 0;line-height:1.15;font-size:11px}#tools svg{width:17px;height:17px}}
+@media(max-width:900px){body{height:auto;grid-template:none/minmax(0,1fr)}#tools{flex-direction:row;border:0;border-bottom:1px solid var(--line)}#tools button{min-width:46px}main{height:70dvh}aside{border:0}.dock{overflow:visible}#dkSeq #list{max-height:38vh}#view{left:36px}}
+@media(max-width:560px){#view{bottom:54px}}
+@media print{@page{size:A4;margin:12mm}body>*{display:none!important}body{display:block;height:auto;background:#fff}body>#sheet{display:block!important}#sheet img{display:block;max-width:none}#sheet table{border-collapse:collapse;margin-top:6mm;font-size:12px}#sheet td,#sheet th{border:1px solid #999;padding:2px 8px;text-align:left}#sheet i{display:inline-block;width:26px;height:12px;border:1px solid #666;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style>
+<link rel="stylesheet" href="tablet.css"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png"><meta name="theme-color" content="#1c2b33">
+</head>
+<body>
+<header>
+  <h1>針跡工坊</h1>
+  <button id="bUndo" class="ic" title="復原（⌘Z）" aria-label="復原"></button><button id="bRedo" class="ic" title="重做（⇧⌘Z）" aria-label="重做"></button>
+  <span class="sp"></span>
+  <input id="name" value="design" aria-label="檔名" size="12">
+  <select id="fmt" aria-label="匯出格式"><option value="PES">PES（Brother）</option><option value="DST">DST（通用／Tajima）</option><option value="EXP">EXP（Melco／Bernina）</option><option value="JEF">JEF（Janome）</option></select>
+  <button id="tbGo" title="整個畫面變成畫布，適合觸控筆、手指與手繪板">平板作畫</button>
+  <button id="bExport">匯出刺繡檔</button>
+  <button id="skGo" class="go" title="用藍牙傳到 Skitch PP1">傳到 Skitch</button>
+  <input type="file" id="file" hidden>
+</header>
+<nav id="ribbon">
+  <div id="tabs" role="tablist" aria-label="功能分頁"></div>
+  <button id="rbL" class="rb" aria-label="功能列往左" hidden>‹</button><button id="rbR" class="rb" aria-label="功能列往右" hidden>›</button>
+  <div id="panels">
+    <div class="rp" data-tab="檔案">
+      <div class="gp"><div class="gb"><button id="bOpen">開啟專案</button><button id="bSave">儲存專案</button></div><b>專案</b></div>
+      <div class="gp"><div class="gb"><button id="bStitch">開啟刺繡檔</button><button id="bImport">匯入 SVG</button></div><b>匯入</b></div>
+      <div class="gp"><div class="gb"><button id="bPrint">列印 1:1</button><button id="bPng">存成圖片</button><button id="bChart">線色表</button></div><b>輸出</b></div>
+      <div class="gp"><div class="gb"><button id="dirSave" title="直接把刺繡檔寫進隨身碟或資料夾">存到隨身碟</button><button id="dirGo">選擇資料夾</button><button id="dirX" hidden>取消指定資料夾</button><button id="airGo" title="用藍牙傳到 Skitch PP1，或經由 Wi-Fi 傳到其他 Brother 機型">無線傳送</button></div><b>傳到機器</b></div>
+      <div class="gp"><div class="gb"><button id="lbGo">設計圖庫</button><button id="cvGo">批次轉檔</button></div><b>管理</b></div>
+    </div>
+    <div class="rp" data-tab="常用">
+      <div class="gp"><div class="gb" data-cmds="clip"></div><b>剪貼與編輯</b></div>
+      <div class="gp"><div class="gb" data-cmds="seq"></div><b>車縫順序</b></div>
+      <div class="gp"><div class="gb"><div class="f w"><label for="hoop">繡框</label><select id="hoop"><option>100×100</option><option>70×70</option><option>130×180</option><option>180×130</option><option>160×260</option><option>200×200</option><option>200×300</option><option>300×200</option><option>360×200</option><option>240×240</option><option>272×272</option><option value="x">自訂…</option></select></div><div class="f w"><label for="fabric" title="會把全部物件的密度、拉力補償與打底改成該布料的建議起始值">布料</label><select id="fabric"></select></div>
+        <div class="f"><label for="dw">總寬（mm）</label><input id="dw" type="number" min="5" max="400" step="1"></div><div class="f"><label for="bg">布色</label><input id="bg" type="color" value="#eef0ee"></div><div class="f w"><label for="mach" title="影響估計時間、繡框提醒與傳送按鈕">機器</label><select id="mach"></select></div></div><b>設計設定</b></div>
+      <div class="gp"><div class="gb"><div class="f w"><label for="syM" title="用畫圖工具畫一筆，其他位置會自動畫出對稱的圖形。左右或上下對稱時，從中線畫到中線，兩半會接成一個圖形">方式</label><select id="syM"><option value="">關閉</option><option value="h">左右對稱</option><option value="v">上下對稱</option><option value="q">四方對稱</option><option value="r">旋轉對稱</option><option value="k">萬花筒</option></select></div><div class="f"><label for="syN">份數</label><input id="syN" type="number" min="2" max="24" value="6"></div></div><b>對稱繪圖</b></div>
+    </div>
+    <div class="rp" data-tab="圖形">
+      <div class="gp"><div id="shapes"></div><b>內建圖形</b></div>
+      <div class="gp"><div class="gb"><div class="f"><label for="sn">角／瓣／圈數</label><input id="sn" type="number" min="3" max="48" value="5"></div></div><b>圖形設定</b></div>
+      <div class="gp"><div class="gb" id="fx"></div><b>花樣效果（先選圖形）</b></div>
+      <div class="gp"><div class="gb"><div class="f"><label for="ofD" title="負數往內縮">距離（mm）</label><input id="ofD" type="number" min="-20" max="30" step=".5" value="2"></div><div class="f"><label for="ofN">圈數</label><input id="ofN" type="number" min="1" max="12" value="1"></div><button id="ofLine">加外框線</button><button id="ofFill">加底襯色塊</button></div><b>平移外框</b></div>
+      <div class="gp"><div class="gb"><button id="mtGo">自製圖案針法</button></div><b>圖案</b></div>
+    </div>
+    <div class="rp" data-tab="文字">
+      <div class="gp"><div class="gb one"><textarea id="ts" rows="3" maxlength="200" aria-label="要刺繡的文字" placeholder="輸入中文或英文"></textarea></div><b>內容</b></div>
+      <div class="gp"><div class="gb"><div class="f w"><label for="tf">字型</label><select id="tf"></select></div><div class="f"><label for="th">字高（mm）</label><input id="th" type="number" min="3" max="200" value="20"></div><button id="bText" class="pri">加入文字</button><button id="bFont">載入字型檔</button><button id="fnGo">自製刺繡字型</button><button id="tpGo" title="同時選取一個文字和一條線">沿線排列</button></div><b>字型</b></div>
+      <div class="gp"><div class="gb one"><textarea id="nm" rows="3" aria-label="名單，一行一個名字" placeholder="名單，一行一個名字"></textarea></div><b>批次姓名</b></div>
+      <div class="gp"><div class="gb"><button id="nmGo" title="先選取一個文字物件；每個名字各匯出一個刺繡檔">逐一匯出</button></div><b>&nbsp;</b></div>
+    </div>
+    <div class="rp" data-tab="圖片">
+      <div class="gp"><div class="gb"><button id="rLoad">載入圖片</button></div><b>底圖</b></div>
+      <div id="refOn" hidden>
+        <div class="gp"><div class="gb"><div class="f"><label for="rShow">顯示底圖</label><input id="rShow" type="checkbox"></div><div class="f"><label for="rFade">淡化針跡</label><input id="rFade" type="checkbox"></div><div class="f"><label for="rOp">濃度</label><input id="rOp" type="range" min=".1" max="1" step=".05"></div><div class="f"><label for="rW">寬（mm）</label><input id="rW" type="number" min="5" max="400"></div></div><b>顯示</b></div>
+        <div class="gp"><div class="gb"><button id="rWand">魔術棒去背</button><button id="rErase">橡皮擦</button><button id="rMove" aria-pressed="false">移動底圖</button><button id="rDel">移除底圖</button></div><b>編修</b></div>
+        <div class="gp"><div class="gb"><div class="f w"><label for="cMode">方式</label><select id="cMode"><option value="art">插畫／卡通（描輪廓線）</option><option value="color" selected>照片色塊</option><option value="cross">十字繡</option><option value="line">單色線條</option></select></div>
+          <div class="f" data-m="art color cross"><label for="cN">線色數量</label><input id="cN" type="number" min="2" max="15" value="6"></div>
+          <div class="f" data-m="art color"><label for="cDet">細節</label><select id="cDet"><option value="low">少</option><option value="mid" selected>中</option><option value="high">多</option><option value="max">極細</option></select></div>
+          <div class="f" data-m="cross" hidden><label for="cCell">每格（mm）</label><input id="cCell" type="number" min="1" max="6" step=".25" value="2"></div>
+          <div class="f" data-m="art color cross"><label for="cBg">去除素色背景</label><input id="cBg" type="checkbox"></div>
+          <div class="f" data-m="art"><label for="cEye">眼睛鏤空、亮點最後繡</label><input id="cEye" type="checkbox" checked></div>
+          <div class="f" data-m="line" hidden><label for="cRow">線條間隔（mm）</label><input id="cRow" type="number" min=".8" max="3" step=".1" value="1.2"></div>
+          <div class="f"><label for="cSel">只轉換選取圖形內</label><input id="cSel" type="checkbox" disabled></div>
+          <button id="cGo" class="pri">自動轉成刺繡</button></div><b>自動打版</b></div>
+      </div>
+    </div>
+    <div class="rp" data-tab="編排">
+      <div class="gp"><div class="gb" data-cmds="align"></div><b>對齊（選兩個以上）</b></div>
+      <div class="gp"><div class="gb" data-cmds="group"></div><b>群組</b></div>
+      <div class="gp"><div class="gb" data-cmds="bool"></div><b>組合與鏤空</b></div>
+      <div class="gp"><div class="gb"><div class="f"><label for="arR">列</label><input id="arR" type="number" min="1" max="20" value="2"></div><div class="f"><label for="arC">欄</label><input id="arC" type="number" min="1" max="20" value="3"></div><div class="f"><label for="arG">間隔（mm）</label><input id="arG" type="number" min="-50" max="100" value="3"></div><button id="arGo">排成格子</button></div><b>陣列複製</b></div>
+      <div class="gp"><div class="gb"><div class="f"><label for="cyN">份數</label><input id="cyN" type="number" min="2" max="36" value="6"></div><div class="f"><label for="cyR">半徑（mm）</label><input id="cyR" type="number" min="0" max="180" value="30"></div><button id="cyGo">排成圓圈</button></div><b>環形複製</b></div>
+    </div>
+    <div class="rp" data-tab="加工">
+      <div class="gp"><div class="gb"><button id="apGo" title="自動產生定位線、固定線、緞面包邊三個步驟">貼布精靈</button><button id="bsGo" title="在設計外圍加一圈長針，把布固定在襯上">疏縫框</button></div><b>貼布與固定</b></div>
+      <div class="gp"><div class="gb"><button id="pfGo" title="放刺繡泡棉，繡出凸起的效果">立體繡</button><button id="cwGo" title="剪掉中間的布，再包邊">鏤空布</button></div><b>特殊效果</b></div>
+      <div class="gp"><div class="gb"><div class="f w"><label for="bgM">樣式</label><select id="bgM"><option value="stipple">迂迴線</option><option value="echo">回音線</option><option value="cross">菱格</option><option value="diag">斜線</option><option value="motif">花樣</option></select></div><div class="f"><label for="bgS">線距（mm）</label><input id="bgS" type="number" min="2" max="20" step=".5" value="5"></div><div class="f"><label for="bgP">外圍寬（mm）</label><input id="bgP" type="number" min="3" max="80" value="12"></div><div class="f"><label for="bgG">離主圖（mm）</label><input id="bgG" type="number" min="0" max="20" step=".5" value="2"></div><button id="bgGo" class="pri">加背景壓線</button></div><b>背景壓線</b></div>
+      <div class="gp"><div class="gb"><button id="shGo" title="把開啟的刺繡檔變回可以縮放、改針法的色塊">針跡轉圖形</button></div><b>編輯刺繡檔</b></div>
+    </div>
+    <div class="rp" data-tab="縫紉">
+      <div class="gp"><div class="gb"><div class="f"><label for="ctOn">自動剪線</label><input id="ctOn" type="checkbox" checked></div><div class="f"><label for="ctAt">跳線超過幾 mm 就剪</label><input id="ctAt" type="number" min="1" max="20" step=".5" value="3"></div><div class="f"><label for="ctBare">露在外面的短跳線也剪</label><input id="ctBare" type="checkbox" checked></div></div><b>自動剪線</b></div>
+      <div class="gp"><div class="gb one"><p id="ctInfo" aria-live="polite"></p><p id="ctNote"></p></div><b>結果</b></div>
+      <div class="gp"><div class="gb"><button id="vDens" aria-pressed="false" title="針跡疊太厚的地方會標成橘色或紅色">密度檢查</button><button id="vPts" aria-pressed="false" title="顯示每一針、跳線（虛線）與剪線位置（紅色叉號）">顯示針點</button><button id="vGap" aria-pressed="false" title="標出色塊之間露出布的細縫（紅色），以及剛好碰邊、繡完可能裂開的接縫（橘色）">找露縫</button><button id="gpGo" title="讓下層的色塊長進縫裡，並伸到上層底下一點；有選取時只補選取的物件旁邊">補露縫</button><button id="rvGo">設計檢查</button></div><b>檢查</b></div>
+      <div class="gp"><div class="gb"><button id="opGo" title="同色排在一起、就近車縫，不改變重疊的上下順序">自動排順序</button><button id="spGo" title="設計比繡框大時，分成幾個檔案">大圖分框</button></div><b>安排</b></div>
+      <div class="gp"><div class="gb"><div class="f"><label for="clN">最多幾色</label><input id="clN" type="number" min="1" max="30" value="6"></div><button id="clGo">減少線色</button><button id="huGo" title="每按一次換一組配色；有選取時只改選取的物件">換一組配色</button><button id="thGo">我的線色</button></div><b>線色</b></div>
+    </div>
+    <div class="rp" data-tab="檢視">
+      <div class="gp"><div class="gb"><button id="vRule" aria-pressed="true">比例尺</button><button id="vGrid" aria-pressed="false">格線</button><button id="vSnap" aria-pressed="false" title="靠近其他節點時自動對準；格線開啟時也對準 1 mm 格線">吸附</button></div><b>輔助</b></div>
+      <div class="gp"><div class="gb"><button id="vOut" aria-pressed="false">只看輪廓</button></div><b>顯示</b></div>
+    </div>
+  </div>
+</nav>
+<div id="tools" role="toolbar" aria-label="打版工具" aria-orientation="vertical"></div>
+<main><div id="opts"></div><p id="help" hidden></p><div id="stage"><canvas id="cv" aria-label="刺繡預覽畫布"></canvas><div id="hint" role="status"></div>
+  <div id="view"><button id="zOut" aria-label="縮小">−</button><button id="zIn" aria-label="放大">＋</button><button id="zFit">符合畫面</button></div></div></main>
+<aside>
+  <section class="dock" id="dkSeq"><h2>車縫順序</h2><ul id="list"></ul><div class="row" id="layerBtns"></div><div class="row"><button id="bSort">同色排在一起</button><button id="bClear">全部清除</button></div></section>
+  <section class="dock" id="dkAttr"><div id="dkTabs" role="tablist"><button role="tab" data-d="props">縫紉屬性</button><button role="tab" data-d="thread">線色</button></div>
+    <div id="props"></div><div id="thread" hidden><p>點色票就會換成該線色；沒有選取時，改變接下來要畫的顏色。</p><div id="pal"></div><p id="palNow"></p><p id="mineT" hidden>我的線色</p><div id="mine"></div></div></section>
+</aside>
+<footer><button id="play">播放車縫</button><button id="prevC" class="nar" title="跳到上一個線色" aria-label="上一個線色">◀</button><button id="nextC" class="nar" title="跳到下一個線色" aria-label="下一個線色">▶</button><select id="spd" aria-label="播放速度"><option value=".1">很慢</option><option value=".35">慢</option><option value="1" selected>一般</option><option value="3">快</option></select><input id="sim" type="range" min="0" value="0" aria-label="車縫進度"><span id="stat"></span><span id="seq" aria-label="換線順序"></span></footer>
+<div id="sheet" aria-hidden="true"></div>
+<script src="engine.js"></script>
+<script src="photo.js"></script>
+<script src="text.js"></script>
+<script src="layers.js"></script>
+<script src="tools.js"></script>
+<script src="pes.js"></script>
+<script src="extra.js"></script>
+<script src="pro.js"></script>
+<script src="free.js"></script>
+<script src="gaps.js"></script>
+<script src="brush.js"></script><script src="tablet.js"></script>
+<script src="send.js"></script><script src="skitch.js"></script>
+<script src="app.js"></script>
+</body></html>
