@@ -1,7 +1,7 @@
 // 畫筆：停筆整形與筆壓粗細。執行：node test/test_brush.js
 const fs = require('fs'), path = require('path'), assert = require('assert'), S = require('../engine.js');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i >= 0 && j > i, a); return s.slice(i, j); }, t = read('tools.js'), f = read('free.js'), b = read('brush.js');
-const F = new Function('S', `const hyp = Math.hypot, near = (a, b) => hyp(a[0] - b[0], a[1] - b[1]), lim = (v, a, b) => Math.max(a, Math.min(b, v)); let pressOn = true;
+const F = new Function('S', `const hyp = Math.hypot, near = (a, b) => hyp(a[0] - b[0], a[1] - b[1]), lim = (v, a, b) => Math.max(a, Math.min(b, v)); let pressOn = true, touchy = .65;
 ${cut(t, 'function curvePts(', 'const renode')} ${cut(t, 'function toNodes(', 'function pairNodes(')} ${cut(f, 'const runLenOf', 'function smoothOpt(')} ${cut(f, 'function fitStroke(', '/** 照底圖描線、')} ${cut(f, 'function broadPair(', '/** 粗線的顏色')} ${cut(f, 'function fitPair(', '\n}\n')}\n}
 ${cut(b, 'const pressOf', '/** 塗色塗得太快')} return { curvePts, tidyShape, pressPair, hasPress, pressOf, fitStroke };`)(S);
 let seed = 5; const rnd = () => ((seed = seed * 16807 % 2147483647) / 2147483647 - .5) * .6, px = 7;
