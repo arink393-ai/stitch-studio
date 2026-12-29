@@ -607,7 +607,8 @@ function build(objs, opt) {
   /* trimAt：超過幾 mm 剪線；autoTrim：總開關；bare：所有物件露在外面的短跳線也剪 */ opt = Object.assign({ trimAt: 3, autoTrim: true, bare: false }, opt); const cmds = [], colors = []; let cur = [0, 0], down = false;
   const st = (p, o) => { cmds.push({ x: p[0], y: p[1], c: STITCH, o }); cur = p; };
   const tie = (p, q, o) => { const d = dist(p, q); if (d < .1) return; const e = lerp(p, q, Math.min(1, .7 / d)); st(e, o); st(p, o); st(e, o); st(p, o); };
-  let prev = null, po = null, src = null;
+  let prev = null, po = null, src = null, was = null; const slim = o => (o.kind === 'line' || o.kind === 'column') && !o.seq; // 分開畫的短線（腮紅、眉毛）靠得再近，中間也不留線
+  const touch = (o, a, b) => { const w = Math.max(.4, o.kind === 'line' ? o.width : 0) / 2; return o.kind === 'column' ? within(o, a, b) : [.25, .5, .75].every(t => { const p = lerp(a, b, t); return o.rings.some(r => r.pts.some((q, i) => { if (!i) return false; const z = r.pts[i - 1], dx = q[0] - z[0], dy = q[1] - z[1], u = Math.max(0, Math.min(1, ((p[0] - z[0]) * dx + (p[1] - z[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p[0] - z[0] - u * dx, p[1] - z[1] - u * dy) <= w + .15; })); }); };
   let raw = false; const off = () => { if (down && prev && !raw) tie(cur, prev, po); down = false; };
   for (const o of objs.flatMap(o => o.hidden ? [] : expand(o))) {
     const runs = objectRuns(o, cur); if (!runs.length) continue;
@@ -615,7 +616,7 @@ function build(objs, opt) {
     for (const r of runs) {
       const first = r === runs[0] && src !== o.id, mode = first && o.trim || 'auto'; src = o.id; // 接到這個物件的方式
       if (mode === 'run' && down && dist(cur, r[0]) >= 1) { const a = cur, m = Math.ceil(dist(a, r[0]) / 2.5); for (let j = 1; j < m; j++) { prev = cur; st(lerp(a, r[0], j / m), o.id); } prev = cur; st(r[0], o.id); }
-      const d = dist(cur, r[0]), gap = opt.autoTrim && o.apart && !first && d >= .6 && !within(o, cur, r[0]), next = r.find(p => dist(p, r[0]) > .3) || r[1];
+      const d = dist(cur, r[0]), gap = opt.autoTrim && d >= .6 && (o.apart && !first && !within(o, cur, r[0]) || opt.bare && first && mode === 'auto' && was && slim(o) && slim(was) && !touch(o, cur, r[0]) && !touch(was, cur, r[0])), next = r.find(p => dist(p, r[0]) > .3) || r[1];
       if (!(down && d < (o.seq ? .05 : 1) && mode !== 'cut' && !gap)) { /* 讀入的檔案照原本的跳線 */
         const long = down && (mode === 'cut' || gap || opt.autoTrim && mode !== 'keep' && (d >= opt.trimAt || (o.auto || opt.bare) && !o.seq && d >= 1.2 && !within(o, cur, r[0]))); /* 自動轉換：會露在外面的短跳線也剪掉 */ off();
         if (long) cmds.push({ x: cur[0], y: cur[1], c: TRIM, o: po });
@@ -625,7 +626,7 @@ function build(objs, opt) {
         const l = dist(cur, r[i]); if (!o.seq && (l < .3 && i < r.length - 1 || l < .05)) continue;
         const from = cur, n = Math.ceil(l / 10); for (let j = 1; j <= n; j++) st(lerp(from, r[i], j / n), o.id); prev = from;
       }
-      po = o.id; raw = !!o.seq;
+      po = o.id; raw = !!o.seq; was = o;
     }
   }
   off(); if (cmds.length) cmds.push({ x: cur[0], y: cur[1], c: TRIM, o: po });

@@ -87,7 +87,10 @@ async function loadImage(f) {
   const k = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k)); const q = c.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(img, 0, 0, c.width, c.height);
   const a = q.getImageData(0, 0, c.width, c.height).data; let clear = false; for (let i = 3; i < a.length; i += 4) if (a[i] < 250) { clear = true; break; }
   if (wasDemo) { fresh(); commit(); }
-  const [hw, hh] = hoop(), b = objs.length ? box() : { x0: 0, x1: 0, y0: 0, y1: 0 }; await setRef({ src: c.toDataURL(clear || c.width * c.height < 2e5 ? 'image/png' : 'image/jpeg', .92) /* 小圖不再壓縮，細字才不會糊 */, x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, w: Math.min(hw * .9, hh * .9 * c.width / c.height) }); $('cMode').value = Photo.looksDrawn(ref.px, ref.W, ref.H) ? 'art' : 'color'; $('cN').value = $('cMode').value === 'art' ? 7 : 6; drawConv(); last = snap(); drawStats(); fit();
+  const [hw, hh] = hoop(), b = objs.length ? box() : { x0: 0, x1: 0, y0: 0, y1: 0 }, sub = Photo.subject(a, c.width, c.height); await setRef({ src: c.toDataURL(clear || c.width * c.height < 2e5 ? 'image/png' : 'image/jpeg', .92) /* 小圖不再壓縮，細字才不會糊 */, x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, w: Math.min(hw * .9, hh * .9 * c.width / c.height) }); $('cMode').value = Photo.looksDrawn(ref.px, ref.W, ref.H) ? 'art' : 'color'; $('cN').value = $('cMode').value === 'art' ? 7 : 6; $('cBg').checked = sub.bg;
+  if (sub.bg && !objs.length) { // 四周留白很多的圖：把主角放大到繡框大小，細節才繡得出來
+    const sw = (sub.x1 - sub.x0) * c.width, sh = (sub.y1 - sub.y0) * c.height, w = Math.min(400, Math.min(hw * .9 / sw, hh * .9 / sh) * c.width), k = w / c.width; if (w > ref.w * 1.05) { ref.w = w; ref.x = (.5 - (sub.x0 + sub.x1) / 2) * w; ref.y = (.5 - (sub.y0 + sub.y1) / 2) * c.height * k; saveRef(); drawRef(); notes.push('圖片四周的空白很多，已把主角放大到繡框大小。'); } }
+  drawConv(); last = snap(); drawStats(); fit();
 }
 const noPic = '請先在「圖片」匯入一張圖。';
 function setMove(v) { moveRef = v; $('rMove').setAttribute('aria-pressed', v); cv.style.cursor = v ? 'move' : ''; }
@@ -102,15 +105,22 @@ function refColor(o) {
   }
   return P.length ? '#' + [0, 1, 2].map(c => P.map(p => p[c]).sort((a, b) => a - b)[P.length >> 1].toString(16).padStart(2, '0')).join('') : null;
 }
-function convert() {
-  notes = []; const mode = $('cMode').value, det = $('cDet').value, w = ref.w, h = refH(), fine = det === 'max', pxmm = mode === 'art' ? Math.min(10, 1000 / Math.max(w, h)) : Math.min(fine ? 9 : 6, (fine ? 900 : 560) / Math.max(w, h)), W = Math.max(8, Math.round(w * pxmm)), H = Math.max(8, Math.round(h * pxmm)), x0 = ref.x - w / 2, y0 = ref.y - h / 2;
-  const c = document.createElement('canvas'); c.width = W; c.height = H; const q = c.getContext('2d', { willReadFrequently: true }); q.imageSmoothingQuality = 'high'; q.drawImage(ref.cvs, 0, 0, W, H); const data = q.getImageData(0, 0, W, H).data;
+/** 要轉換的範圍（mm）：去背時只取主角，否則取落在繡框裡的部分；範圍越小，細節越清楚 */
+function cropRef() {
+  const rh = refH(), s = $('cBg').checked ? Photo.subject(ref.px, ref.W, ref.H) : null, L = ref.x - ref.w / 2, T = ref.y - rh / 2, [hw, hh] = hoop(), m = 2; let a = L, b = T, c = L + ref.w, d = T + rh;
+  if (s && s.bg) { a = Math.max(a, L + s.x0 * ref.w - m); b = Math.max(b, T + s.y0 * rh - m); c = Math.min(c, L + s.x1 * ref.w + m); d = Math.min(d, T + s.y1 * rh + m); } else if (ref.w > hw || rh > hh) { a = Math.max(a, -hw / 2); b = Math.max(b, -hh / 2); c = Math.min(c, hw / 2); d = Math.min(d, hh / 2); if (c - a < 5 || d - b < 5) return { x0: L, y0: T, w: ref.w, h: rh }; }
+  return { x0: a, y0: b, w: c - a, h: d - b };
+}
+/** 轉換結果（還沒放進畫布）；一鍵轉換和「點圖」共用 */
+function converted(mode) {
+  const det = $('cDet').value, R0 = cropRef(), { w, h, x0, y0 } = R0, fine = det === 'max', pxmm = mode === 'art' ? Math.min(10, 1000 / Math.max(w, h)) : Math.min(fine ? 9 : 6, (fine ? 900 : 560) / Math.max(w, h)), W = Math.max(8, Math.round(w * pxmm)), H = Math.max(8, Math.round(h * pxmm));
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const q = c.getContext('2d', { willReadFrequently: true }); q.imageSmoothingQuality = 'high'; q.drawImage(ref.cvs, (ref.x - ref.w / 2 - x0) / w * W, (ref.y - refH() / 2 - y0) / h * H, ref.w / w * W, refH() / h * H); const data = q.getImageData(0, 0, W, H).data;
   let mask = null; const o = cur(); if ($('cSel').checked && o) { q.clearRect(0, 0, W, H); q.beginPath(); for (const r of o.rings) { r.pts.forEach((p, i) => q[i ? 'lineTo' : 'moveTo']((p[0] - x0) / w * W, (p[1] - y0) / h * H)); q.closePath(); } q.fill(o.rule); const a = q.getImageData(0, 0, W, H).data; mask = Uint8Array.from({ length: W * H }, (_, i) => a[i * 4 + 3] > 128 ? 1 : 0); }
   let list; const place = p => [Math.round((x0 + p[0] / W * w) * 1000) / 1000, Math.round((y0 + p[1] / H * h) * 1000) / 1000];
   const n = lim(Math.round(+$('cN').value) || 6, 2, 15), fill = (s, i, name) => ({ name, kind: 'fill', rule: 'evenodd', mixed: true, groups: s.groups, color: s.color, angle: [45, -45, 20, -20, 70, -70][i % 6], rings: s.rings.map(r => ({ closed: true, pts: r.pts.map(place) })) });
   if (mode === 'art') {
     const [minMm2, minLen] = { low: [3, 1.6], mid: [1.4, .9], high: [.7, .6], max: [.35, .4] }[det], R = Photo.cartoon(data, W, H, { colors: n, ppm: W / w, minMm2, minLen, removeBg: $('cBg').checked, mask, eyes: $('cEye').checked });
-    list = [...R.fills.map((s, i) => ({ ...fill(s, i, s.bg ? '背景色' : s.ink ? '深色塊' : `色塊 ${i + 1 - R.fills.filter(f => f.bg).length}・${s.depth}`), on: s.bg ? '背景' : s.ink ? '輪廓線' : '色塊', ...(s.ink && { edge: true }) })), ...R.strokes.map((s, i) => { const nm = (s.bg ? '背景' : '') + (s.thin ? '細線' : s.bg ? '線條' : '輪廓線'), k = R.strokes.slice(0, i).filter(q => !q.bg === !s.bg && !q.thin === !s.thin).length, o = { on: s.bg ? '背景線條' : '輪廓線', name: nm + (k ? ' ' + (k + 1) : ''), color: s.color }; return s.thin ? { ...o, kind: 'line', type: 'bean', runLen: .7, rings: s.thin.map(P => ({ closed: false, pts: P.map(place) })) } : { ...o, kind: 'column', type: 'column', pull: .1, spacing: .38, rings: s.rails.flat().map(P => ({ closed: false, pts: P.map(place) })) }; }), ...(R.light ? [{ ...fill(R.light, 1, '眼睛亮點'), on: '亮點', pull: .15, apart: true }] : [])]; if (!R.strokes.length) notes.push('這張圖沒有清楚的深色輪廓線，改用「照片色塊」可能比較適合。');
+    list = [...R.fills.map((s, i) => ({ ...fill(s, i, s.bg ? '背景色' : s.ink ? '深色塊' : `色塊 ${i + 1 - R.fills.filter(f => f.bg).length}・${s.depth}`), on: s.bg ? '背景' : s.ink ? '輪廓線' : '色塊', ...(s.ink && { edge: true }) })), ...R.strokes.map((s, i) => { const nm = (s.bg ? '背景' : '') + (s.bold ? '加粗細線' : s.thin ? '細線' : s.bg ? '線條' : '輪廓線'), k = R.strokes.slice(0, i).filter(q => !q.bg === !s.bg && !q.thin === !s.thin && !q.bold === !s.bold).length, o = { on: s.bg ? '背景線條' : '輪廓線', name: nm + (k ? ' ' + (k + 1) : ''), color: s.color }; return s.thin ? { ...o, kind: 'line', type: s.bold ? 'run' : 'bean', runLen: .7, apart: true, rings: s.thin.map(P => ({ closed: false, pts: P.map(place) })) } : { ...o, kind: 'column', type: 'column', pull: .1, spacing: .38, rings: s.rails.flat().map(P => ({ closed: false, pts: P.map(place) })) }; }), ...(R.light ? [{ ...fill(R.light, 1, '眼睛亮點'), on: '亮點', pull: .15, apart: true }] : [])]; if (!R.strokes.length) notes.push('這張圖沒有清楚的深色輪廓線，改用「照片色塊」可能比較適合。');
   } else if (mode === 'cross') {
     const z = lim(+$('cCell').value || 2, 1, 6), a = Math.round(x0 / z), b = Math.round(y0 / z), cw = Math.max(2, Math.round(w / z)), ch = Math.max(2, Math.round(h / z)), k = document.createElement('canvas'); if (cw * ch > 40000) throw new Error('格子太多了，請把每格加大或把圖片縮小。'); k.width = cw; k.height = ch; const p = k.getContext('2d'), I = p.createImageData(cw, ch); // 每格取平均色
     for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { const s = [0, 0, 0, 0, 0]; for (let v = Math.floor(y / ch * H); v < Math.max(Math.floor(y / ch * H) + 1, (y + 1) / ch * H); v++) for (let u = Math.floor(x / cw * W); u < Math.max(Math.floor(x / cw * W) + 1, (x + 1) / cw * W); u++) { const i = (v * W + u) * 4; if (v >= H || u >= W) continue; s[4]++; if (data[i + 3] > 127 && (!mask || mask[v * W + u])) { s[0] += data[i]; s[1] += data[i + 1]; s[2] += data[i + 2]; s[3]++; } } if (s[3] * 2 >= s[4] && s[3]) I.data.set([s[0] / s[3], s[1] / s[3], s[2] / s[3], 255], (y * cw + x) * 4); }
@@ -120,6 +130,10 @@ function convert() {
     list = Photo.segment(data, W, H, { colors: n, radius: rad, maj, minPx: mm2 * (W / w) * (H / h), removeBg: $('cBg').checked, mask, ppm: W / w }).map((s, i, A) => ({ ...fill(s, i, s.bg ? '背景色' : `照片色塊 ${i + (A[0].bg ? 0 : 1)}`), on: s.bg ? '背景' : '色塊' }));
     if (!list.length) throw new Error('去除背景後沒有剩下圖案，請取消「去除素色背景」再試。');
   } else { const rings = Photo.lines(data, W, H, w, h, { row: lim(+$('cRow').value || 1.2, .8, 3), mask }); if (!rings.length) throw new Error('照片太淡，沒有可以刺繡的線條。'); list = [{ on: '照片線條', name: '照片線條', kind: 'photo', type: 'raw', color: '#1c1c1c', underlay: false, rings: rings.map(r => ({ closed: false, pts: r.pts.map(p => [Math.round((x0 + p[0]) * 1000) / 1000, Math.round((y0 + p[1]) * 1000) / 1000]) })) }]; }
+  return { list, mask, o };
+}
+function convert() {
+  notes = []; const { list, mask, o } = converted($('cMode').value);
   objs = objs.filter(e => !e.auto); if (mask) { const m = objs.find(e => e.id === o.id); if (m) m.hidden = true; } // 選取範圍只當剪裁用
   const keep = objs, made = new Map(); dropEmptyAuto(); if (!layers.some(l => !l.auto)) addLayer('手繪'); // 自動圖層放最下面，自己畫的留在上面
   for (const { on } of list) if (!made.has(on)) made.set(on, addLayer(on, made.size, { auto: true }).id); objs = []; for (const { on, ...e } of list) add({ ...e, layer: made.get(on), auto: true }); objs.push(...keep); actL = layers.filter(l => !l.auto).pop().id; pickL = 'layer'; sel = null; ref.show = false; saveRef(); drawRef(); if (tool === 'erase' || tool === 'wand') setTool('select'); commit(); fit();
@@ -211,7 +225,7 @@ const hoop = () => $('hoop').value.split('×').map(Number);
 function seat() {
   const a = seatAt(); if (!ref || !objs.length) return a; const b = box(), [w, h] = hoop(), cx = (a.x0 + a.x1) / 2, cy = (a.y0 + a.y1) / 2, dx = b.x1 - b.x0 <= w ? lim(cx, b.x1 - w / 2, b.x0 + w / 2) - cx : 0, dy = b.y1 - b.y0 <= h ? lim(cy, b.y1 - h / 2, b.y0 + h / 2) - cy : 0; return { x0: a.x0 + dx, x1: a.x1 + dx, y0: a.y0 + dy, y1: a.y1 + dy };
 }
-const seatAt = () => ref ? { x0: ref.x - ref.w / 2, x1: ref.x + ref.w / 2, y0: ref.y - refH() / 2, y1: ref.y + refH() / 2 } : objs.length ? box() : { x0: 0, x1: 0, y0: 0, y1: 0 };
+const seatAt = () => ref && (ref.w > hoop()[0] || refH() > hoop()[1]) ? { x0: 0, x1: 0, y0: 0, y1: 0 } /* 底圖比繡框大（主角放大過）：框放在正中央 */ : ref ? { x0: ref.x - ref.w / 2, x1: ref.x + ref.w / 2, y0: ref.y - refH() / 2, y1: ref.y + refH() / 2 } : objs.length ? box() : { x0: 0, x1: 0, y0: 0, y1: 0 };
 let home = { x0: 0, x1: 0, y0: 0, y1: 0 }; // 繡框固定在這裡，只有按「符合畫面」或載入檔案時才重新置中
 function fit(keep) { const r = cv.getBoundingClientRect(), [w, h] = hoop(); if (keep !== true) home = seat(); const b = home; const W = Math.max(w, b.x1 - b.x0), H = Math.max(h, b.y1 - b.y0); zoom = Math.min(r.width / W, r.height / H) * .9; ox = r.width / 2 - (b.x0 + b.x1) / 2 * zoom; oy = r.height / 2 - (b.y0 + b.y1) / 2 * zoom; draw(); }
 function zoomAt(k, x, y) { const z = lim(zoom * k, .8, 80); ox = x - (x - ox) * z / zoom; oy = y - (y - oy) * z / zoom; zoom = z; draw(); }

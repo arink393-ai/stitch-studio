@@ -44,7 +44,7 @@ function tabUp(e, lost) {
   if (!G) return; if (touch.P.size) { G.last = spread(); return; } touch.G = null; if (!lost && G.far < 12 && e.timeStamp - G.t < 450) { if (G.n === 2) undo(); else if (G.n === 3) redo(); }
 }
 /* ---------- 作畫畫面 ---------- */
-const TABTOOLS = [['line', '畫筆', 'brush'], ['area', '塗色', 'brush'], ['', '圈色塊', 'fill'], ['', '描線', 'line'], ['', '橡皮擦', 'erase'], ['', '挖洞', 'hole'], ['', '修線', 'fix'], ['', '選取', 'select']];
+const TABTOOLS = [['line', '畫筆', 'brush'], ['area', '塗色', 'brush'], ['', '圈色塊', 'fill'], ['', '描線', 'line'], ['', '點圖', 'tap'], ['', '橡皮擦', 'erase'], ['', '挖洞', 'hole'], ['', '修線', 'fix'], ['', '選取', 'select']];
 const AREA = 'M4 13l7-9 5 4-7 9zM2.5 17.5h15M7 9l5 4';
 /** 目前工具的粗細：畫筆、塗色、橡皮擦、描線各記各的 */
 function sizeNow() { if (tool === 'brush') { const [a, z] = PAINT[paintAs]; return { a, z, v: brushW(), set: v => { paintW[paintAs] = v; keepPaint(); } }; } if (tool === 'erase') return { a: .5, z: 20, v: brush, set: v => { brush = v; } }; if (tool === 'line') return { a: .8, z: 10, v: lineW, set: v => { lineW = v; autoW = false; keepFree(); } }; return null; }

@@ -12,6 +12,7 @@ const TOOLS = {
   manual: ['逐針', 'M', 'M3 15l4-9 4 8 3-7 3 6', '每點一下就是一針，機器會照這個順序下針。按 Enter 完成。'],
   fix: ['修線', 'G', 'M2 14c4-9 8-9 16-7M6 8c2-5 6-6 9-2M15 6l.3-3.2M15 6l-3-.4', '直接重畫一段輪廓：從輪廓線上起筆，畫出新的樣子，再畫回輪廓線上放開，中間那段就會換掉。線條也可以從線上畫出去，重畫整個線尾。緞面柱一次修一側，另一側不動，從柱邊往外畫可以改柱頭或柱尾。有底圖時勾選「貼齊」，重畫的那一段會自動移到底圖的線或顏色邊緣。'],
   erase: ['橡皮擦', 'E', 'M8 16l-5-5 8-8 6 6-7 7zM6 8l6 6M8 16h9', '按住拖曳就能擦掉不要的部分。擦過頭可以按「復原」。'],
+  tap: ['點圖', 'T', 'M4 3l5 12 2-5 5-2zM13 14l3 3M15 2v3M17.5 4H14', '在底圖上點一下，那一塊就自動變成刺繡，前後順序照原圖排好。再點一次會拿掉。按住劃過去可以一次加很多條線。加進來的每一塊都可以再改節點、換顏色。'],
   wand: ['魔術棒', 'W', 'M3 17l8-8M13 3v4M11 5h4M16 9v3M14.5 10.5h3M7 4v2M6 5h2', '點一下就選取一整片，再按「去除選取」或 Delete。按住 Shift 可加選，按住 Option（Alt）可減選。'],
   hole: ['挖洞', 'K', 'M3 3h14v14H3zM10 6.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7', '在色塊裡畫一圈，圈內就不車縫。可選自由、圓形或方形；「所有圖層」會挖穿疊在一起的色塊；線條和緞面柱不會被挖。勾選「洞裡補色塊」會順便補上眼睛亮點之類的顏色，而且最後才車縫。'],
   cut: ['切割', 'X', 'M3 17L17 3M4 6h5M11 14h5', '拖曳一條直線，把選取的物件沿線切開。切開後可各自設定針向與顏色。'],
@@ -120,10 +121,10 @@ function breakAt() { // 線條：在選取的點斷開
 
 /* ---------- 畫圖工具 ---------- */
 function setTool(t) {
-  if (pen && pen.length > 1 && t !== tool) finish(false); setMove(false); tool = t; ruled = null; wsel = null; wtint = null; wparts.clear(); if (t === 'erase' || t === 'wand') { fresh(); workOn = ref && (ref.show || !objs.length) ? 'img' : 'sew'; if (workOn === 'img') { ref.show = true; drawRef(); } } dropPen(); lost = null; hov = null; if (!DRAW.includes(t)) pen = null; mouse = null; drag = null; picked.clear(); snapMark = null; notes = [];
+  if (pen && pen.length > 1 && t !== tool) finish(false); setMove(false); tool = t; ruled = null; wsel = null; wtint = null; wparts.clear(); if (t === 'tap') fresh(); if (t === 'erase' || t === 'wand') { fresh(); workOn = ref && (ref.show || !objs.length) ? 'img' : 'sew'; if (workOn === 'img') { ref.show = true; drawRef(); } } dropPen(); lost = null; hov = null; if (!DRAW.includes(t)) pen = null; mouse = null; drag = null; picked.clear(); snapMark = null; notes = [];
   if (DRAW.includes(t) || t === 'brush') fresh(); if (upto !== null) { stop(); upto = null; $('sim').value = plan.cmds.length; }
   if (t === 'node') { more.clear(); readyNodes(cur()); } cv.style.cursor = t === 'hand' ? 'grab' : t === 'select' || t === 'node' ? '' : 'crosshair';
-  for (const b of $('tools').children) b.setAttribute('aria-pressed', b.dataset.t === t); if (document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur(); toolOpts(); redraw();
+  for (const b of $('tools').children) b.setAttribute('aria-pressed', b.dataset.t === t); if (document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur(); TAP.hov = null; toolOpts(); redraw(); if (t === 'tap') tapStart();
 }
 function snapPt(p, e, from) {
   snapMark = null; lineUp = []; let q = [p[0], p[1]];
@@ -374,6 +375,7 @@ function pointerDown(e) {
   }
   if (tool === 'brush') return brushDown(raw, e);
   if (tool === 'fix') { drag = { m: 'fix', P: [raw] }; return; }
+  if (tool === 'tap') return tapDown(raw);
   if (tool === 'erase') { drag = { m: 'erase', P: [raw] }; mouse = raw; return draw(); }
   if (tool === 'wand') { const add = e.shiftKey, sub = e.altKey; return onImg() ? wandImg(raw, add, sub) : wandSew(raw, add, sub); }
   if (tool === 'dir' && dirCurve) { drag = { m: 'dirc', P: [raw] }; return; }
@@ -399,6 +401,7 @@ function pointerMove(e) {
   const p = inv(e), d = drag; if (d && d.m === 'pan') { ox += e.clientX - d.x; oy += e.clientY - d.y; d.x = e.clientX; d.y = e.clientY; return draw(); }
   if (d && (d.m === 'pmove' || d.m === 'parm')) return dragPen(d, p, e);
   if (d && d.m === 'brush') return brushMove(d, e); if (tool === 'brush' && !d) { mouse = p; return draw(); }
+  if (d && d.m === 'tap') return tapMove(d, allMoves(e).map(inv)); if (!d && tool === 'tap' && e.pointerType === 'mouse' && ref && TAP.key === tapKey()) { const h = tapHit(inv(e)); if (h !== TAP.hov) { TAP.hov = h; draw(); } }
   if (d && d.m === 'fix') { for (const c of allMoves(e)) { const q = inv(c); if (near(q, d.P[d.P.length - 1]) * zoom > 1.5) d.P.push(q); } return draw(); }
   if (d && d.m === 'pen') { const q = pen[d.i], lp = d.lp || p; d.lp = p; if (space && !d.close && !d.out) { q[0] += p[0] - lp[0]; q[1] += p[1] - lp[1]; return draw(); } let v = turnTo(q, p, e); if (!d.on && hyp(v[0], v[1]) * zoom < 4) return; d.on = true; if (d.close) { q[3] = -v[0]; q[4] = -v[1]; if (q[2] && !e.altKey && (q[5] || q[6])) pullArm(q, 0, [-v[0], -v[1]], false); else q[2] = 0; } else if (d.out || e.altKey) pullArm(q, 1, v, true); else { q[2] = 1; pullArm(q, 1, v, false, true); } return draw(); }
   if (d && d.m === 'arm') { const r = d.o.rings[d.r], q = r.nodes[d.i], v = turnTo(q, p, e); if (!d.moved && (d.fresh ? hyp(v[0], v[1]) : near(p, d.p)) * zoom < 3) return; if (!d.moved) setArms(q, armsOf(r.nodes, r.closed, d.i)); d.moved = true; if (d.fresh) q[2] = 1; pullArm(q, d.side, v, e.altKey && !d.fresh, d.fresh); renode(d.o, r); mouse = p; return draw(); }
@@ -425,7 +428,7 @@ function pointerUp(e) {
   if (d.m === 'hole') { const N = holeNodes(d); if (!N) return draw(); const r = { closed: true, nodes: N, pts: [] }; renode({}, r); return punch(r); }
   if (d.m === 'brush') return brushUp(d);
   if (d.m === 'erase') return onImg() ? eraseImg(d.P) : eraseSew(d.P);
-  if (d.m === 'free') return pen ? freeEnd(d) : undefined; if (d.m === 'pmove' || d.m === 'parm') return draw(); if (d.m === 'fix') return reshape(d.P);
+  if (d.m === 'free') return pen ? freeEnd(d) : undefined; if (d.m === 'pmove' || d.m === 'parm') return draw(); if (d.m === 'fix') return reshape(d.P); if (d.m === 'tap') return tapEnd(d);
   if (d.m === 'pair') { const p = inv(e); if (pen && pen.length % 2 && near(p, d.p) * zoom > 8) { const q = snapPt(p, e), s = pen[pen.length - 1][2]; pen.push([q[0], q[1], s]); snapMark = null; lineUp = []; mouse = null; } return draw(); }
   if (d.m === 'node' && !d.moved && !e.shiftKey && picked.size > 1) { picked = new Set([d.k]); return redraw(); }
   if (d.m === 'ref') return saveRef(); const l = d.q && near(d.p, d.q) * zoom;
@@ -470,7 +473,7 @@ function drawOutline(o) { for (const r of o.rings) trail(r.pts, r.closed); if (o
 function drawOverlay() {
   const T = upto === null ? selected() : [], act = '#0b6b72'; g.lineWidth = 1.5; g.strokeStyle = act;
   for (const o of T) { if (isOff(o) || tool === 'node' || tool === 'fix' || drag && ['xf', 'node'].includes(drag.m)) drawOutline(o); if (o.start) { g.fillStyle = '#2e7d32'; g.beginPath(); g.arc(X(o.start[0]), Y(o.start[1]), 6, 0, 7); g.fill(); g.stroke(); } }
-  if (T.length && !['node', 'erase', 'wand', 'fix', 'brush'].includes(tool) && !pen) {
+  if (T.length && !['node', 'erase', 'wand', 'fix', 'brush', 'tap'].includes(tool) && !pen) {
     if (T.length > 1) { g.setLineDash([2, 3]); for (const o of T) { const q = S.bbox(o.rings); g.strokeRect(X(q.x0) - 3, Y(q.y0) - 3, q.w * zoom + 6, q.h * zoom + 6); } } const q = boxOf(T); g.setLineDash([5, 4]); g.strokeRect(X(q.x0) - 7, Y(q.y0) - 7, q.w * zoom + 14, q.h * zoom + 14); g.setLineDash([]);
     for (const [k, x, y] of handles()) { g.fillStyle = '#fff'; g.beginPath(); if (k === 'rot') { g.moveTo(x, y + 5); g.lineTo(x, y + 24); g.stroke(); g.beginPath(); g.arc(x, y, 5.5, 0, 7); } else g.rect(x - 4.5, y - 4.5, 9, 9); g.fill(); g.stroke(); }
     if (!drag && T.length === 1) { const I = plan.cmds.filter(c => c.o === T[0].id && c.c === S.STITCH); if (I.length) for (const [c, t, f] of [[I[0], '起', '#2e7d32'], [I[I.length - 1], '止', '#b3261e']]) { g.fillStyle = f; g.beginPath(); g.arc(X(c.x), Y(c.y), 8, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '10px "PingFang TC",system-ui,sans-serif'; g.textAlign = 'center'; g.fillText(t, X(c.x), Y(c.y) + 3.5); g.textAlign = 'left'; } }
@@ -485,6 +488,7 @@ function drawOverlay() {
   }
   if (tool === 'wand' && onImg() && wsel && wtint) g.drawImage(wtint, X(ref.x - ref.w / 2), Y(ref.y - refH() / 2), ref.w * zoom, refH() * zoom);
   if (tool === 'wand' && !onImg()) for (const [id, W] of wparts) { const o = objs.find(q => q.id === id); if (!o) continue; g.strokeStyle = '#d3128f'; g.fillStyle = '#d3128f5e'; g.lineWidth = 2; partsOf(o).forEach((G, i) => { if (!W.has(i)) return; g.beginPath(); const R = o.kind === 'column' ? [{ closed: true, pts: [...G[0].pts, ...G[1].pts.slice().reverse()] }] : G; for (const r of R) { r.pts.forEach((p, j) => g[j ? 'lineTo' : 'moveTo'](X(p[0]), Y(p[1]))); if (r.closed) g.closePath(); } if (R[0].closed) g.fill('evenodd'); g.stroke(); }); }
+  if (tool === 'tap') drawTap();
   if (tool === 'brush') drawBrush();
   if (tool === 'erase') { if (drag && drag.m === 'erase') { g.lineCap = g.lineJoin = 'round'; g.lineWidth = brush * zoom; g.strokeStyle = restore && onImg() ? '#0b6b7266' : tab.on && !onImg() ? $('bg').value + 'e0' : '#d3128f66'; /* 平板上擦過的地方直接變回布色 */ trail(drag.P.length > 1 ? drag.P : [drag.P[0], [drag.P[0][0] + .01, drag.P[0][1]]]); } if (mouse) { g.lineWidth = 1.5; g.strokeStyle = '#1c2b33'; g.beginPath(); g.arc(X(mouse[0]), Y(mouse[1]), brush / 2 * zoom, 0, 7); g.stroke(); } }
   if (drag && drag.m === 'hole') { const N = holeNodes(drag); if (N) { g.strokeStyle = '#d3128f'; g.lineWidth = 2; g.setLineDash([5, 4]); g.beginPath(); curvePts(N, true).forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](X(p[0]), Y(p[1]))); g.closePath(); g.stroke(); g.setLineDash([]); } }
@@ -523,6 +527,7 @@ function toolOpts() {
     if (!(tool === 'hole' || tool === 'pen' && penAs === 'hole')) { const v = lab('', mk('input', { type: 'checkbox', checked: live })); v.after('針跡'); v.parentNode.title = '畫的時候就顯示針跡'; v.onchange = () => { live = v.checked; draw(); }; }
   }
   if (tool === 'brush') brushOpts(lab, O);
+  if (tool === 'tap') tapOpts(O);
   if (tool === 'fix') { if (ref) hugOpt('重畫的那一段會自動移到底圖的線或顏色邊緣，接點和沒重畫的地方不動'); smoothOpt(lab, O); }
   if (tool === 'dir') { const s = mk('select'); s.add(new Option('直的', '')); s.add(new Option('彎的', '1')); s.value = dirCurve ? '1' : ''; s.onchange = () => { dirCurve = !!s.value; toolOpts(); draw(); }; lab('針向', s); }
   if (tool === 'erase' || tool === 'wand') {
