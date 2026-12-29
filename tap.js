@@ -24,8 +24,13 @@ function tapAdd(p) {
   const L = [p, ...p.kids], N = []; for (const q of L) { if (tapMade(q)) continue; const over = new Set(TAP.parts.filter(z => z.i > q.i).map(z => (tapMade(z) || {}).id)), n = add({ ...structuredClone(q.o), name: q.name }), at = objs.findIndex(o => o !== n && o.layer === n.layer && over.has(o.id)); TAP.rank.set(n.id, q.k); if (at >= 0) { objs.splice(objs.indexOf(n), 1); objs.splice(at, 0, n); } N.push(n); }
   return N;
 }
+/** 手指繞一圈回到起點附近：把圈起來的部分整組加入 */
+function tapLoop(d) { const P = d.P || []; if (!d.far || P.length < 8) return null; let len = 0, a = 0; for (let i = 0; i < P.length; i++) { const q = P[(i + 1) % P.length]; if (i < P.length - 1) len += near(P[i], q); a += P[i][0] * q[1] - q[0] * P[i][1]; } const gap = near(P[0], P[P.length - 1]); return gap < Math.max(30 * fat / zoom, len * .12) && Math.abs(a) / 2 > len * len * .02 && len * zoom > 90 ? [{ closed: true, pts: P }] : null; }
+/** 大部分落在圈內才算 */
+function tapIn(p, C) { let n = 0, k = 0; for (const r of p.o.rings) { const st = Math.max(1, Math.floor(r.pts.length / 40)); for (let i = 0; i < r.pts.length; i += st) { n++; if (S.inside(C, r.pts[i][0], r.pts[i][1], 'nonzero')) k++; } } return k > n * .75; }
 function tapEnd(d) {
-  if (!d.L.size) return tell('這裡沒有可以加的部分，請點在虛線框起來的地方。'); if (d.far) { const ln = [...d.L].filter(p => p.o.kind !== 'fill' || p.ink); if (ln.length) d.L = new Set(ln); } /* 劃線條時，起點底下的色塊不算 */ const L = [...d.L], one = !d.far && L.length === 1; let say;
+  const C = tapLoop(d); if (C) { d.L = new Set(TAP.parts.filter(p => !p.body && !tapMade(p) && tapIn(p, C))); d.far = true; if (!d.L.size) return tell('圈起來的範圍裡沒有還沒加的部分。'); }
+  if (!d.L.size) return tell('這裡沒有可以加的部分，請點在虛線框起來的地方。'); if (d.far && !C) { const ln = [...d.L].filter(p => p.o.kind !== 'fill' || p.ink); if (ln.length) d.L = new Set(ln); } /* 劃線條時，起點底下的色塊不算 */ const L = [...d.L], one = !d.far && L.length === 1; let say;
   if (one && tapMade(L[0])) { const gone = [L[0], ...L[0].kids].map(tapMade).filter(Boolean).filter(o => !isLocked(o)); if (!gone.length) return tell('這一塊已鎖定。'); objs = objs.filter(o => !gone.includes(o)); say = `已拿掉「${L[0].name}」。再點一次會加回來。`; }
   else { const N = L.sort((a, b) => a.i - b.i).flatMap(tapAdd); if (!N.length) return draw(); say = one ? `已加入「${L[0].name}」。再點一次會拿掉。` : `已加入 ${N.length} 個部分。`; }
   sel = null; more.clear(); commit(); notes = [say]; drawStats(); toolOpts(); draw();
@@ -35,18 +40,20 @@ function tapMove(d, Q) { for (const q of Q) { const a = d.P[d.P.length - 1], l =
 function tapPath(p) { g.beginPath(); const R = p.o.kind === 'column' ? [{ closed: true, pts: [...p.o.rings[0].pts, ...p.o.rings[1].pts.slice().reverse()] }] : p.o.rings; for (const r of R) { r.pts.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](X(q[0]), Y(q[1]))); if (r.closed) g.closePath(); } }
 /** 還沒加的部分畫虛線；滑鼠指到或手指劃過的部分上色 */
 function drawTap() {
-  if (!ref || TAP.key !== tapKey()) return; const on = drag && drag.m === 'tap' ? drag.L : new Set(TAP.hov ? [TAP.hov] : []); g.save(); g.lineJoin = g.lineCap = 'round';
+  if (!ref || TAP.key !== tapKey()) return; const on = drag && drag.m === 'tap' ? [...drag.L] : TAP.hov ? [TAP.hov] : []; g.save(); g.lineJoin = g.lineCap = 'round';
   for (const p of TAP.parts) { if (p.body || tapMade(p)) continue; tapPath(p); g.lineWidth = 2.5; g.strokeStyle = '#ffffffa0'; g.stroke(); g.lineWidth = 1.2; g.setLineDash([4, 3]); g.strokeStyle = '#0b6b72'; g.stroke(); g.setLineDash([]); }
+  if (drag && drag.m === 'tap' && drag.far && drag.P.length > 1) { const C = tapLoop(drag); g.beginPath(); drag.P.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](X(q[0]), Y(q[1]))); if (C) { g.closePath(); g.fillStyle = '#d3128f18'; g.fill(); } g.setLineDash([6, 5]); g.lineWidth = 1.5; g.strokeStyle = '#d3128f'; g.stroke(); g.setLineDash([]); if (C) { on.length = 0; on.push(...TAP.parts.filter(p => !p.body && !tapMade(p) && tapIn(p, C))); } }
   for (const p of on) { tapPath(p); if (p.o.kind !== 'line') { g.fillStyle = '#d3128f55'; g.fill('evenodd'); } g.lineWidth = p.o.kind === 'line' ? Math.max(3, .6 * zoom) : 2; g.strokeStyle = '#d3128f'; g.stroke(); } g.restore();
 }
 /** 選到這個工具時先把圖看過一遍，點的時候就不用等 */
 function tapStart() {
   if (!ref) return tell('請先載入底圖，再點圖上想繡的部分。'); ref.show = true; drawRef(); if (TAP.key === tapKey()) return; tell('正在辨識底圖…'); clearTimeout(TAP.busy);
-  TAP.busy = setTimeout(() => { if (tool !== 'tap') return; try { tell(tapReady() ? `找到 ${TAP.parts.filter(p => !p.body).length} 個部分。點一下加入，按住劃過去可以一次加很多條線。` : '這張圖找不到可以加的部分。'); } catch (e) { fail(e); } draw(); }, 40);
+  TAP.busy = setTimeout(() => { if (tool !== 'tap') return; try { tell(tapReady() ? `找到 ${TAP.parts.filter(p => !p.body).length} 個部分。點一下加入，按住劃過去可以一次加很多條線，繞一圈可以把圈起來的整組加入。` : '這張圖找不到可以加的部分。'); } catch (e) { fail(e); } draw(); }, 40);
 }
 function tapOpts(O) {
   if (!ref) return O.append(button('載入底圖', '', () => $('rLoad').click())); const go = () => { tapStart(); toolOpts(); };
   const s = mk('select', { title: '越細，分出來的小部分越多' }); for (const q of $('cDet').options) s.add(new Option(q.text, q.value)); s.value = $('cDet').value; s.onchange = () => { $('cDet').value = s.value; go(); }; O.append(mk('label', {}, '細節', s));
   const c = mk('input', { type: 'checkbox', checked: $('cBg').checked }); c.onchange = () => { $('cBg').checked = c.checked; go(); }; O.append(mk('label', {}, c, '不要背景'));
+  O.append(button('只留主角', '背景很熱鬧時，依外框線的粗細認出前面的主角', () => { try { keepFigure(); go(); } catch (e) { fail(e); } }));
   O.append(button('加入全部線條', '輪廓線、細線和眼睛一次加完', () => { try { if (!tapReady()) return; } catch (e) { return fail(e); } const L = TAP.parts.filter(p => !p.body && (p.o.kind !== 'fill' || p.ink) && !tapMade(p)); if (L.length) tapEnd({ L: new Set(L), far: true }); else tell('線條都加過了。'); }));
 }
