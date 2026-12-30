@@ -137,7 +137,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
           <div class="f" data-m="art"><label for="cEye">眼睛鏤空、亮點最後繡</label><input id="cEye" type="checkbox" checked></div>
           <div class="f" data-m="line" hidden><label for="cRow">線條間隔（mm）</label><input id="cRow" type="number" min=".8" max="3" step=".1" value="1.2"></div>
           <div class="f"><label for="cSel">只轉換選取圖形內</label><input id="cSel" type="checkbox" disabled></div>
-          <button id="cGo" class="pri">自動轉成刺繡</button></div><b>自動打版</b></div>
+          <button id="cVec" data-m="art color" aria-pressed="false" title="先看圖片描成的向量圖；刺繡就是照這張圖打的">看向量圖</button><button id="cSvg" data-m="art color" title="把向量圖存成 SVG，可以用繪圖軟體修改再匯入">存成 SVG</button><button id="cGo" class="pri">自動轉成刺繡</button></div><b>自動打版</b></div>
       </div>
     </div>
     <div class="rp" data-tab="編排">
@@ -177,7 +177,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 <footer><button id="play">播放車縫</button><button id="prevC" class="nar" title="跳到上一個線色" aria-label="上一個線色">◀</button><button id="nextC" class="nar" title="跳到下一個線色" aria-label="下一個線色">▶</button><select id="spd" aria-label="播放速度"><option value=".1">很慢</option><option value=".35">慢</option><option value="1" selected>一般</option><option value="3">快</option></select><input id="sim" type="range" min="0" value="0" aria-label="車縫進度"><span id="stat"></span><span id="seq" aria-label="換線順序"></span></footer>
 <div id="sheet" aria-hidden="true"></div>
 <script src="engine.js"></script>
-<script src="photo.js"></script>
+<script src="photo.js"></script><script src="vector.js"></script>
 <script src="text.js"></script>
 <script src="layers.js"></script>
 <script src="tools.js"></script>

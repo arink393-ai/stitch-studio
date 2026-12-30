@@ -120,8 +120,21 @@ function cropRef() {
   if (s && s.bg) { a = Math.max(a, L + s.x0 * ref.w - m); b = Math.max(b, T + s.y0 * rh - m); c = Math.min(c, L + s.x1 * ref.w + m); d = Math.min(d, T + s.y1 * rh + m); } else if (ref.w > hw || rh > hh) { a = Math.max(a, -hw / 2); b = Math.max(b, -hh / 2); c = Math.min(c, hw / 2); d = Math.min(d, hh / 2); if (c - a < 5 || d - b < 5) return { x0: L, y0: T, w: ref.w, h: rh }; }
   return { x0: a, y0: b, w: c - a, h: d - b };
 }
+/* 向量圖：圖片先描成平滑曲線，刺繡、點圖、存 SVG 都用同一份。設定沒變就不重算 */
+const VEC = { key: '', res: null, on: false, P: null };
+const vecKey = mode => ref ? [mode, ref.key, ref.rle, ref.x, ref.y, ref.w, $('hoop').value, ...['cN', 'cDet', 'cCell', 'cRow'].map(k => $(k).value), $('cBg').checked, $('cEye').checked].join('|') : '';
 /** 轉換結果（還沒放進畫布）；一鍵轉換和「點圖」共用 */
 function converted(mode) {
+  const vec = ['art', 'color'].includes(mode), key = vec && !$('cSel').checked ? vecKey(mode) : ''; if (key && VEC.key === key) { notes.push(...VEC.res.say); return { ...VEC.res, list: structuredClone(VEC.res.list) }; }
+  const n = notes.length, R = sketched(mode); if (vec) R.list = R.list.map(Vec.shape); if (key) { VEC.key = key; VEC.P = null; VEC.res = { ...R, list: structuredClone(R.list), say: notes.slice(n) }; } return R;
+}
+const vecMode = () => $('cMode').value === 'color' ? 'color' : 'art';
+function showVec(on) { if (on && !ref) return tell('請先載入圖片。'); if (on) { notes = []; const { list } = converted(vecMode()); ref.show = true; const n = list.reduce((s, e) => s + e.rings.reduce((t, r) => t + (r.nodes ? r.nodes.length : 0), 0), 0); notes = [`這是圖片描成的向量圖：${list.length} 層、${n} 個曲線節點。刺繡會照這張圖打。`]; } VEC.on = !!on; $('cVec').setAttribute('aria-pressed', VEC.on); drawRef(); drawStats(); }
+/** 目前設定的向量圖路徑；設定改了就回到原圖 */
+function vecPaths() { if (!VEC.on || !ref || VEC.key !== vecKey(vecMode())) return null; if (!VEC.P) VEC.P = Vec.draw(VEC.res.list).map(s => ({ ...s, p: new Path2D(s.d) })); return VEC.P; }
+function paintVec(P, dpr) { g.save(); g.setTransform(dpr * zoom, 0, 0, dpr * zoom, dpr * X(0), dpr * Y(0)); g.lineCap = g.lineJoin = 'round'; for (const s of P) { if (s.w) { g.lineWidth = s.w; g.strokeStyle = s.color; g.stroke(s.p); } else { g.fillStyle = s.color; g.fill(s.p, s.rule || 'evenodd'); } } g.restore(); }
+function saveVec() { if (!ref) return tell('請先載入圖片。'); notes = []; const { list } = converted(vecMode()), b = S.bbox(list.flatMap(e => e.rings)); dl(Vec.svg(list, { x0: b.x0 - 1, y0: b.y0 - 1, w: b.w + 2, h: b.h + 2 }), '.svg', 'image/svg+xml'); notes = ['向量圖已存成 SVG，大小是實際的公釐數。用繪圖軟體改好後，可以按「匯入 SVG」放回來。']; drawStats(); }
+function sketched(mode) {
   const det = $('cDet').value, R0 = cropRef(), { w, h, x0, y0 } = R0, fine = det === 'max', pxmm = mode === 'art' ? Math.min(10, 1000 / Math.max(w, h)) : Math.min(fine ? 9 : 6, (fine ? 900 : 560) / Math.max(w, h)), W = Math.max(8, Math.round(w * pxmm)), H = Math.max(8, Math.round(h * pxmm));
   const c = document.createElement('canvas'); c.width = W; c.height = H; const q = c.getContext('2d', { willReadFrequently: true }); q.imageSmoothingQuality = 'high'; q.drawImage(ref.cvs, (ref.x - ref.w / 2 - x0) / w * W, (ref.y - refH() / 2 - y0) / h * H, ref.w / w * W, refH() / h * H); const data = q.getImageData(0, 0, W, H).data;
   let mask = null; const o = cur(); if ($('cSel').checked && o) { q.clearRect(0, 0, W, H); q.beginPath(); for (const r of o.rings) { r.pts.forEach((p, i) => q[i ? 'lineTo' : 'moveTo']((p[0] - x0) / w * W, (p[1] - y0) / h * H)); q.closePath(); } q.fill(o.rule); const a = q.getImageData(0, 0, W, H).data; mask = Uint8Array.from({ length: W * H }, (_, i) => a[i * 4 + 3] > 128 ? 1 : 0); }
@@ -150,7 +163,7 @@ function convert() {
   notes = []; const { list, mask, o } = converted($('cMode').value);
   objs = objs.filter(e => !e.auto); if (mask) { const m = objs.find(e => e.id === o.id); if (m) m.hidden = true; } // 選取範圍只當剪裁用
   const keep = objs, made = new Map(); dropEmptyAuto(); if (!layers.some(l => !l.auto)) addLayer('手繪'); // 自動圖層放最下面，自己畫的留在上面
-  for (const { on } of list) if (!made.has(on)) made.set(on, addLayer(on, made.size, { auto: true }).id); objs = []; for (const { on, ...e } of list) add({ ...e, layer: made.get(on), auto: true }); objs.push(...keep); actL = layers.filter(l => !l.auto).pop().id; pickL = 'layer'; sel = null; ref.show = false; saveRef(); drawRef(); if (tool === 'erase' || tool === 'wand') setTool('select'); commit(); fit();
+  for (const { on } of list) if (!made.has(on)) made.set(on, addLayer(on, made.size, { auto: true }).id); objs = []; for (const { on, ...e } of list) add({ ...e, layer: made.get(on), auto: true }); objs.push(...keep); actL = layers.filter(l => !l.auto).pop().id; pickL = 'layer'; sel = null; ref.show = false; VEC.on = false; $('cVec').setAttribute('aria-pressed', false); saveRef(); drawRef(); if (tool === 'erase' || tool === 'wand') setTool('select'); commit(); fit();
 }
 function splitParts(o) { // 把一個顏色拆成可單獨編輯的色塊
   let i = 0; const L = o.groups.map((n, j) => { const rings = o.rings.slice(i, i + n); i += n; const { id, groups, mixed, auto, ...rest } = o; return { ...rest, id: uid++, rings, name: `${o.name}-${j + 1}` }; }); objs.splice(objs.indexOf(o), 1, ...L); sel = L[0].id; commit();
@@ -281,14 +294,14 @@ function paint() {
   const [hw, hh] = hoop(), b = home, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
   g.fillStyle = $('bg').value; g.beginPath(); g.roundRect(X(cx - hw / 2), Y(cy - hh / 2), hw * zoom, hh * zoom, 10); g.fill(); g.strokeStyle = '#8fa0a8'; g.lineWidth = 1.5; g.stroke();
   drawGrid(r.width, r.height);
-  if (ref && ref.show) { g.globalAlpha = ref.op; g.drawImage(ref.cvs, X(ref.x - ref.w / 2), Y(ref.y - refH() / 2), ref.w * zoom, refH() * zoom); g.globalAlpha = 1; if (moveRef) { g.setLineDash([6, 4]); g.strokeRect(X(ref.x - ref.w / 2), Y(ref.y - refH() / 2), ref.w * zoom, refH() * zoom); g.setLineDash([]); } }
+  const vp = ref && ref.show ? vecPaths() : null; if (vp) paintVec(vp, dpr); else if (ref && ref.show) { g.globalAlpha = ref.op; g.drawImage(ref.cvs, X(ref.x - ref.w / 2), Y(ref.y - refH() / 2), ref.w * zoom, refH() * zoom); g.globalAlpha = 1; if (moveRef) { g.setLineDash([6, 4]); g.strokeRect(X(ref.x - ref.w / 2), Y(ref.y - refH() / 2), ref.w * zoom, refH() * zoom); g.setLineDash([]); } }
   if (ref && ref.show && (pen || $('rFade').checked)) g.globalAlpha = .4;
   const n = (outline || onImg() && (tool === 'erase' || tool === 'wand')) && upto === null ? 0 : upto ?? plan.cmds.length, H = hiddenIds(), mv = drag && drag.m === 'move' && drag.moved ? new Set(drag.L.map(o => o.id)) : null;
   if (upto !== null) strands(g, n); else if (n) { showFilm(n, new Set([...(H || []), ...(mv || [])]), dpr); if (mv) strands(g, n, id => mv.has(id)); }
   g.globalAlpha = 1; if (densOn && upto === null) drawDensity(); if (gapOn && upto === null) drawGaps();
   if (upto !== null && n) { const px = X(plan.cmds[n - 1].x), py = Y(plan.cmds[n - 1].y); g.strokeStyle = '#1c2b33'; g.lineWidth = 2; g.beginPath(); g.moveTo(px - 9, py); g.lineTo(px + 9, py); g.moveTo(px, py - 9); g.lineTo(px, py + 9); g.stroke(); }
   if (outline && upto === null) for (const o of objs) if (!isOff(o)) { g.strokeStyle = o.color; g.lineWidth = 1.5; drawOutline(o); }
-  drawGhost(); drawSym(); drawOverlay(); drawRuler(r.width, r.height, X(cx - hw / 2), Y(cy - hh / 2));
+  drawGhost(); drawSym(); drawOverlay(); drawRuler(r.width, r.height, X(cx - hw / 2), Y(cy - hh / 2)); drawLens(r.width, dpr);
 }
 function button(txt, label, fn, cls) { const b = document.createElement('button'); b.textContent = txt; if (label) { b.setAttribute('aria-label', label); b.title = label; } if (cls) b.className = cls; b.onclick = fn; return b; }
 function drawList() { drawLayers(); }
@@ -362,6 +375,7 @@ for (const [k, v] of Object.entries(S.FX)) $('fx').append(button(v, '', () => se
 $('bText').onclick = addText; fontOptions($('tf')); $('bFont').onclick = () => pick('.ttf,.otf,.woff,.woff2');
 $('rLoad').onclick = () => pick('image/png,image/jpeg,image/webp,image/*'); $('rShow').onchange = e => { ref.show = e.target.checked; saveRef(); draw(); }; $('rOp').oninput = e => { ref.op = +e.target.value; draw(); }; $('rOp').onchange = saveRef; $('rFade').onchange = draw;
 $('rW').onchange = e => { ref.w = lim(+e.target.value || ref.w, 5, 400); saveRef(); drawRef(); fit(); }; $('rFig').onclick = () => { try { keepFigure(); } catch (e) { fail(e); } }; $('rBack').onclick = () => { if (!ref) return tell(noPic); if (!ref.rle) return tell('底圖沒有去掉任何部分。'); ref.show = true; changeMask(m => m.fill(0)); drawRef(); tell('底圖已全部補回。'); }; $('rMove').onclick = () => { if (!ref) return tell(noPic); if (tool !== 'select') setTool('select'); setMove(!moveRef); if (moveRef) { ref.show = true; drawRef(); } draw(); }; $('rDel').onclick = () => setRef(null); $('rWand').onclick = () => { if (!ref) return tell(noPic); ref.show = true; setTool('wand'); }; $('rErase').onclick = () => { if (!ref) return tell(noPic); ref.show = true; setTool('erase'); }; $('cMode').onchange = drawConv;
+$('cVec').onclick = () => { try { showVec(!vecPaths()); } catch (e) { fail(e); } }; $('cSvg').onclick = () => { try { saveVec(); } catch (e) { fail(e); } };
 $('cGo').onclick = () => { $('cGo').disabled = true; $('cGo').textContent = '轉換中…'; setTimeout(() => { try { convert(); } catch (e) { fail(e); } $('cGo').disabled = false; $('cGo').textContent = '自動轉成刺繡'; }, 30); };
 const pick = a => { $('file').accept = a; $('file').value = ''; $('file').click(); };
 $('bStitch').onclick = () => pick('.pes,.pec,.dst,.exp,.jef'); $('bImport').onclick = () => pick('.svg,image/svg+xml'); $('bOpen').onclick = () => pick('.json,application/json');

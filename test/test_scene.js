@@ -19,4 +19,9 @@ const o = { colors: 6, ppm: 9, minMm2: 1.4, minLen: .9, eyes: true };
   d = new Uint8ClampedArray(W * H * 4); put(() => true, [255, 255, 255]); disc(250, 250, 90, 4, [250, 225, 160]); seg([250, 340], [250, 480], 4, K); put((x, y) => x > 450 && x < 700 && y > 100 && y < 400, K); put((x, y) => x > 458 && x < 692 && y > 108 && y < 392, [250, 225, 160]);
   const L = curve(P.cartoon(d, W, H, { ...o, removeBg: true })), ring = L.find(M => M.every(p => p[0] < 360) && M.some(p => p[1] < 180)), box = L.find(M => M.some(p => p[0] > 600)); assert(ring && box); let m = 0; for (let i = 2; i < ring.length - 4; i++) m = Math.max(m, bend(ring[i - 2], ring[i], ring[i + 2])); assert(m < .22, '圓弧有折角 ' + m); assert(ring.every(p => p[1] > 335 || Math.abs(Math.hypot(p[0] - 250, p[1] - 250) - 90) < 2), '圓弧縮水');
   for (const [x, y] of [[454, 104], [696, 104], [696, 396], [454, 396]]) assert(Math.min(...box.map(p => Math.hypot(p[0] - x, p[1] - y))) < 4, '尖角被磨圓'); console.log('ok 線條流暢'); }
+{ // 小爪子的橫紋：一條一條細線，不糊成黑塊，也不省略；線上的小撇不會被磨掉
+  d = new Uint8ClampedArray(W * H * 4); put(() => true, [255, 255, 255]); put((x, y) => x > 100 && x < 140 && y > 100 && y < 146, K); for (const y of [108, 118, 128]) put((x, v) => x > 108 && x < 132 && v >= y && v < y + 5, [240, 190, 150]);
+  seg([200, 300], [330, 300], 2, K); seg([265, 300], [265, 310], 2, K); seg([400, 100], [400, 400], 5, K); seg([400, 400], [650, 400], 5, K); const R = P.cartoon(d, W, H, { ...o, removeBg: true }), T = R.strokes.flatMap(s => s.thin || []), claw = T.filter(L => L.every(p => p[0] > 95 && p[0] < 145 && p[1] < 150));
+  assert.equal(claw.length, 2, '橫紋 ' + claw.length); for (const [i, y] of [115, 125].entries()) assert(claw.some(L => Math.abs(L[L.length >> 1][1] - y) < 2.5), '橫紋位置 ' + i); assert(R.fills.some(f => S.inside(f.rings, 120, 115, 'evenodd') && !f.ink), '橫紋底下要有顏色');
+  assert(T.some(L => L.some(p => Math.abs(p[0] - 265) < 2 && p[1] > 306)), '小撇不見了'); console.log('ok 橫紋與小撇'); }
 console.log('全部通過');
