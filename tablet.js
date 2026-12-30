@@ -44,7 +44,8 @@ function tabUp(e, lost) {
   if (!G) return; if (touch.P.size) { G.last = spread(); return; } touch.G = null; if (!lost && G.far < 12 && e.timeStamp - G.t < 450) { if (G.n === 2) undo(); else if (G.n === 3) redo(); }
 }
 /* ---------- 作畫畫面 ---------- */
-const TABTOOLS = [['line', '畫筆', 'brush'], ['area', '塗色', 'brush'], ['', '圈色塊', 'fill'], ['', '描線', 'line'], ['', '點圖', 'tap'], ['', '橡皮擦', 'erase'], ['', '挖洞', 'hole'], ['', '修線', 'fix'], ['', '選取', 'select']];
+const TABTOOLS = [['line', '畫筆', 'brush'], ['area', '塗色', 'brush'], ['fur', '毛流筆', 'brush'], ['', '圈色塊', 'fill'], ['', '描線', 'line'], ['', '點圖', 'tap'], ['', '橡皮擦', 'erase'], ['', '挖洞', 'hole'], ['', '修線', 'fix'], ['', '選取', 'select']];
+const FURI = 'M3 16c2-5 4-8 7-11M7 17c1-5 4-9 7-12M12 17c0-4 2-8 5-10';
 const AREA = 'M4 13l7-9 5 4-7 9zM2.5 17.5h15M7 9l5 4';
 /** 目前工具的粗細：畫筆、塗色、橡皮擦、描線各記各的 */
 function sizeNow() { if (tool === 'brush') { const [a, z] = PAINT[paintAs]; return { a, z, v: brushW(), set: v => { paintW[paintAs] = v; keepPaint(); } }; } if (tool === 'erase') return { a: .5, z: 20, v: brush, set: v => { brush = v; } }; if (tool === 'line') return { a: .8, z: 10, v: lineW, set: v => { lineW = v; autoW = false; keepFree(); } }; return null; }
@@ -76,7 +77,7 @@ function drawLens(w, dpr) {
 }
 function initTablet() {
   const s = LS('tablet') || {}; tab.penOnly = !!s.penOnly; tab.right = !!s.right; tab.lens = s.lens !== false; document.body.classList.toggle('swap', tab.right); tab.seen = !!s.seen; const el = (t, id, ...k) => mk(t, { id }, ...k), icon = d => { const v = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path'); v.setAttribute('viewBox', '0 0 20 20'); v.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); v.append(p); return v; };
-  const T = el('div', 'tbTools'); T.setAttribute('role', 'toolbar'); T.setAttribute('aria-label', '作畫工具'); for (const [as, n, t] of TABTOOLS) { const b = button('', n, () => tabPick(t, as)); b.append(icon(as === 'area' ? AREA : TOOLS[t][2]), mk('span', { textContent: n })); b.dataset.t = t; b.dataset.as = as; T.append(b); }
+  const T = el('div', 'tbTools'); T.setAttribute('role', 'toolbar'); T.setAttribute('aria-label', '作畫工具'); for (const [as, n, t] of TABTOOLS) { const b = button('', n, () => tabPick(t, as)); b.append(icon(as === 'area' ? AREA : as === 'fur' ? FURI : TOOLS[t][2]), mk('span', { textContent: n })); b.dataset.t = t; b.dataset.as = as; T.append(b); }
   const id = (b, i) => { b.id = i; return b; }, size = el('input', 'tbSize'); size.type = 'range'; size.setAttribute('aria-label', '粗細'); size.oninput = () => { const s = sizeNow(); if (s) s.set(+size.value); toolOpts(); tabBar(); draw(); const v = $('tbPrev'), d = size.value * zoom, r = cv.getBoundingClientRect(); v.style.width = v.style.height = d + 'px'; v.style.left = r.left + r.width / 2 + 'px'; v.style.top = r.top + r.height / 2 + 'px'; v.style.background = tool === 'erase' ? '#fff' : ink; v.hidden = false; clearTimeout(v.t); v.t = setTimeout(() => { v.hidden = true; }, 800); };
   const any = el('input', 'tbAny'); any.type = 'color'; any.title = '其他顏色'; any.setAttribute('aria-label', '其他顏色'); any.onchange = () => tabInk(any.value); const fin = el('input', 'tbFinger'); fin.type = 'checkbox'; fin.onchange = () => { tab.penOnly = !fin.checked; keepTab(); }; const side = el('input', 'tbRight'); side.type = 'checkbox'; side.checked = tab.right; side.onchange = () => { tab.right = side.checked; document.body.classList.toggle('swap', tab.right); keepTab(); fit(true); };
   const lens = el('input', 'tbLens'); lens.type = 'checkbox'; lens.checked = tab.lens; lens.onchange = () => { tab.lens = lens.checked; keepTab(); };

@@ -58,7 +58,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 .gp{display:flex;flex-direction:column;justify-content:space-between;gap:2px;padding:0 10px;border-right:1px solid var(--line);flex:none}.gp>b{font-weight:400;font-size:12px;color:var(--mute);text-align:center;white-space:nowrap}
 .gb{display:grid;grid-template-rows:repeat(3,27px);grid-auto-flow:column;gap:2px 10px;align-content:start;font-size:13px}.gb.one{display:block;width:190px}.gb.one p{margin:0 0 4px}.gb textarea{width:100%;margin:0;height:80px;resize:none;font-size:13px}
 .gb button{min-height:27px;padding:0 8px;display:flex;align-items:center;gap:6px;white-space:nowrap;border-color:transparent;background:none;text-align:left}.gb button svg{width:18px;height:18px}.gb button:hover{border-color:var(--act);background:var(--panel)}.gb button[aria-pressed=true]{background:var(--act2);border-color:var(--act)}.gb .pri{background:var(--act);color:#fff;justify-content:center}.gb .pri:hover{background:#084f55}
-.gb .f,.gb .f.w{margin:0;display:flex;justify-content:space-between;gap:8px;white-space:nowrap}.gb .f[hidden]{display:none}.gb .f input,.gb .f select{min-height:25px;width:70px;font-size:13px}.gb .f.w select{width:132px}.gb .f input[type=checkbox]{width:16px;min-height:16px}.gb .f input[type=color]{width:44px}
+.gb .f,.gb .f.w{margin:0;display:flex;justify-content:space-between;gap:8px;white-space:nowrap}.gb .f[hidden],.gb button[hidden]{display:none}.gb .f input,.gb .f select{min-height:25px;width:70px;font-size:13px}.gb .f.w select{width:132px}.gb .f input[type=checkbox]{width:16px;min-height:16px}.gb .f input[type=color]{width:44px}
 #refOn:not([hidden]){display:flex}
 #shapes{display:grid;grid-template-rows:repeat(2,39px);grid-auto-flow:column;gap:4px}#shapes button{width:39px;min-height:0;padding:5px}#shapes svg{width:100%;height:100%;display:block;fill:none;stroke:currentColor;stroke-width:2.6}
 #tools{display:flex;flex-direction:column;gap:1px;padding:5px 4px;overflow:auto;background:var(--panel);border-right:1px solid var(--line)}
@@ -129,15 +129,16 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
       <div id="refOn" hidden>
         <div class="gp"><div class="gb"><div class="f"><label for="rShow">顯示底圖</label><input id="rShow" type="checkbox"></div><div class="f"><label for="rFade">淡化針跡</label><input id="rFade" type="checkbox"></div><div class="f"><label for="rOp">濃度</label><input id="rOp" type="range" min=".1" max="1" step=".05"></div><div class="f"><label for="rW">寬（mm）</label><input id="rW" type="number" min="5" max="400"></div></div><b>顯示</b></div>
         <div class="gp"><div class="gb"><button id="rFig" title="背景很熱鬧的圖也可以：依外框線的粗細認出前面的主角">只留主角</button><button id="rBack" title="把去掉的部分全部補回">還原底圖</button><button id="rWand">魔術棒去背</button><button id="rErase">橡皮擦</button><button id="rMove" aria-pressed="false">移動底圖</button><button id="rDel">移除底圖</button></div><b>編修</b></div>
-        <div class="gp"><div class="gb"><div class="f w"><label for="cMode">方式</label><select id="cMode"><option value="art">插畫／卡通（描輪廓線）</option><option value="color" selected>照片色塊</option><option value="cross">十字繡</option><option value="line">單色線條</option></select></div>
-          <div class="f" data-m="art color cross"><label for="cN">線色數量</label><input id="cN" type="number" min="2" max="15" value="6"></div>
+        <div class="gp"><div class="gb"><div class="f w"><label for="cMode">方式</label><select id="cMode"><option value="art">插畫／卡通（描輪廓線）</option><option value="fur">照片寫實（毛流）</option><option value="color" selected>照片色塊</option><option value="cross">十字繡</option><option value="line">單色線條</option></select></div>
+          <div class="f" data-m="art color cross fur"><label for="cN">線色數量</label><input id="cN" type="number" min="2" max="24" value="6"></div>
           <div class="f" data-m="art color"><label for="cDet">細節</label><select id="cDet"><option value="low">少</option><option value="mid" selected>中</option><option value="high">多</option><option value="max">極細</option></select></div>
           <div class="f" data-m="cross" hidden><label for="cCell">每格（mm）</label><input id="cCell" type="number" min="1" max="6" step=".25" value="2"></div>
-          <div class="f" data-m="art color cross"><label for="cBg">去除素色背景</label><input id="cBg" type="checkbox"></div>
+          <div class="f" data-m="art color cross fur"><label for="cBg">去除素色背景</label><input id="cBg" type="checkbox"></div>
           <div class="f" data-m="art"><label for="cEye">眼睛鏤空、亮點最後繡</label><input id="cEye" type="checkbox" checked></div>
           <div class="f" data-m="line" hidden><label for="cRow">線條間隔（mm）</label><input id="cRow" type="number" min=".8" max="3" step=".1" value="1.2"></div>
           <div class="f"><label for="cSel">只轉換選取圖形內</label><input id="cSel" type="checkbox" disabled></div>
-          <button id="cVec" data-m="art color" aria-pressed="false" title="先看圖片描成的向量圖；刺繡就是照這張圖打的">看向量圖</button><button id="cSvg" data-m="art color" title="把向量圖存成 SVG，可以用繪圖軟體修改再匯入">存成 SVG</button><button id="cGo" class="pri">自動轉成刺繡</button></div><b>自動打版</b></div>
+          <div class="f" data-m="fur" hidden><label for="cHair">鬍鬚、細毛最後繡</label><input id="cHair" type="checkbox" checked></div><div class="f" data-m="fur" hidden><label for="cRim">布章包邊</label><input id="cRim" type="checkbox"><input id="cRimC" type="color" value="#f4f2ec" title="包邊的線色" aria-label="包邊的線色"></div>
+          <button id="cComb" data-m="fur" hidden title="在照片上順著毛的方向畫幾條線，針跡就會照著走。沒畫的地方由程式判斷">畫毛流方向</button><button id="cCombX" data-m="fur" hidden title="拿掉最後畫的一條毛流線">拿掉一條</button><button id="cVec" data-m="art color" aria-pressed="false" title="先看圖片描成的向量圖；刺繡就是照這張圖打的">看向量圖</button><button id="cSvg" data-m="art color" title="把向量圖存成 SVG，可以用繪圖軟體修改再匯入">存成 SVG</button><button id="cGo" class="pri">自動轉成刺繡</button></div><b>自動打版</b></div>
       </div>
     </div>
     <div class="rp" data-tab="編排">
@@ -177,7 +178,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 <footer><button id="play">播放車縫</button><button id="prevC" class="nar" title="跳到上一個線色" aria-label="上一個線色">◀</button><button id="nextC" class="nar" title="跳到下一個線色" aria-label="下一個線色">▶</button><select id="spd" aria-label="播放速度"><option value=".1">很慢</option><option value=".35">慢</option><option value="1" selected>一般</option><option value="3">快</option></select><input id="sim" type="range" min="0" value="0" aria-label="車縫進度"><span id="stat"></span><span id="seq" aria-label="換線順序"></span></footer>
 <div id="sheet" aria-hidden="true"></div>
 <script src="engine.js"></script>
-<script src="photo.js"></script><script src="vector.js"></script>
+<script src="photo.js"></script><script src="fur.js"></script><script src="vector.js"></script>
 <script src="text.js"></script>
 <script src="layers.js"></script>
 <script src="tools.js"></script>

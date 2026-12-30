@@ -56,7 +56,7 @@ function drawAids(act) {
   if (tail && pen && !pen.length) { g.strokeStyle = '#d3128f'; g.lineWidth = 2; g.beginPath(); g.arc(X(tail.p[0]), Y(tail.p[1]), 9, 0, 7); g.stroke(); tagAt('從這裡接著畫', X(tail.p[0]), Y(tail.p[1])); }
   if (lineUp.length) { g.strokeStyle = '#d3128f'; g.lineWidth = 1; g.setLineDash([3, 3]); for (const [a, b] of lineUp) trail([a, b]); g.setLineDash([]); }
   if (tool === 'wand' && onImg()) for (const o of objs) if (!o.auto && !isOff(o) && ['fill', 'line', 'column'].includes(o.kind)) { g.globalAlpha = .55; g.fillStyle = o.color; g.beginPath(); if (o.kind === 'fill') for (const r of o.rings) { r.pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](X(p[0]), Y(p[1]))); g.closePath(); } g.fill(o.rule); g.globalAlpha = 1; g.strokeStyle = act; g.lineWidth = 2; drawOutline(o); } // 描圖時看得到已經描好的部分
-  const G = drag && drag.m === 'dirc' ? [drag.P] : tool === 'dir' ? selected().filter(o => o.guide && !isOff(o)).map(o => o.guide) : []; for (const P of G) { g.strokeStyle = '#fff'; g.lineWidth = 5; trail(P); g.strokeStyle = act; g.lineWidth = 2.5; trail(P); }
+  const G = drag && drag.m === 'dirc' ? [drag.P] : tool === 'dir' ? selected().filter(o => o.guide && !isOff(o)).map(o => o.guide) : []; if (tool === 'dir') drawComb(combing ? refComb() : selected().filter(o => o.type === 'fur' && o.comb && !isOff(o)).flatMap(o => o.comb)); for (const P of G) { g.strokeStyle = '#fff'; g.lineWidth = 5; trail(P); g.strokeStyle = act; g.lineWidth = 2.5; trail(P); }
 }
 
 /* ---------- 對齊輔助線 ---------- */
@@ -79,7 +79,13 @@ function bendTo(d, p) {
 }
 
 /* ---------- 彎曲針向 ---------- */
+let combing = false; // 正在照片上畫毛流方向
+const softGuide = P => { const N = thin(P, .4).map((p, i, A) => [p[0], p[1], i && i < A.length - 1 ? 1 : 0]), C = curvePts(N, false), L = runLenOf(C); return S.resample(C, Math.max(1, L / 24)).map(p => [+p[0].toFixed(3), +p[1].toFixed(3)]); };
+const drawComb = L => { for (const P of L) { if (P.length < 2) continue; g.lineCap = 'round'; for (const [w, c] of [[5, '#fff'], [2.5, '#d6336c']]) { g.strokeStyle = c; g.lineWidth = w; trail(P); } } g.lineCap = 'butt'; }, refComb = () => ref ? ref.comb.map(L => L.map(p => [ref.x + p[0] * ref.w, ref.y + p[1] * ref.w])) : [];
+/** 梳毛：一個色塊可以畫很多條，針跡會在中間慢慢轉彎 */
 function endGuide(P) {
+  if (combing && ref) { if (P.length < 3 || near(P[0], P[P.length - 1]) < 2) return tell('線太短，請順著毛的方向畫長一點。'); ref.comb.push(softGuide(P).map(p => [+((p[0] - ref.x) / ref.w).toFixed(5), +((p[1] - ref.y) / ref.w).toFixed(5)])); saveRef(); return tell(`已畫 ${ref.comb.length} 條毛流線。可以繼續畫，或按「自動轉成刺繡」。`); }
+  { let T = selected().filter(o => o.kind === 'fill' && usable(o) && o.type === 'fur'); if (!T.length && !selected().length) { const o = hit(P[P.length >> 1]); if (o && o.type === 'fur' && usable(o)) { select(o.id); T = [o]; } } if (T.length) { if (P.length < 3 || near(P[0], P[P.length - 1]) < 2) return tell('線太短，請順著毛的方向畫長一點。'); for (const o of T) o.comb = [...(o.comb || []), softGuide(P)].slice(-60); return commit(); } }
   let T = selected().filter(o => o.kind === 'fill' && usable(o)); if (!T.length) { const o = hit(P[P.length >> 1]); if (o && o.kind === 'fill') { select(o.id); T = [o]; } } if (P.length < 3 || near(P[0], P[P.length - 1]) < 3) return tell('弧線太短，請在色塊上畫長一點。頭尾也不要靠在一起。'); if (!T.length) return tell('請在色塊上畫弧線。線條和緞面柱的針向由形狀決定。');
   const N = thin(P, .4).map((p, i, A) => [p[0], p[1], i && i < A.length - 1 ? 1 : 0]), C = curvePts(N, false), L = C.reduce((s, p, i) => i ? s + near(C[i - 1], p) : 0, 0), soft = Q => Q.map((p, i) => i && i < Q.length - 1 ? [0, 1].map(k => (Q[i - 1][k] + 2 * p[k] + Q[i + 1][k]) / 4) : p), G = soft(soft(soft(soft(S.resample(C, Math.max(1, L / 24)))))).map(p => [+p[0].toFixed(3), +p[1].toFixed(3)]); let n = 0, fx = 0;
   const a = G[0], z = G[G.length - 1], u = [(z[0] - a[0]) / near(a, z), (z[1] - a[1]) / near(a, z)], steep = G.some((p, i) => { if (!i) return false; const x = p[0] - G[i - 1][0], y = p[1] - G[i - 1][1], f = x * u[0] + y * u[1], s = Math.abs(x * u[1] - y * u[0]); return s > 1.25 * Math.max(f, 0) + .02; });

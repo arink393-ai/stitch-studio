@@ -121,7 +121,7 @@ function breakAt() { // 線條：在選取的點斷開
 
 /* ---------- 畫圖工具 ---------- */
 function setTool(t) {
-  if (pen && pen.length > 1 && t !== tool) finish(false); setMove(false); tool = t; ruled = null; wsel = null; wtint = null; wparts.clear(); if (t === 'tap') fresh(); if (t === 'erase' || t === 'wand') { fresh(); workOn = ref && (ref.show || !objs.length) ? 'img' : 'sew'; if (workOn === 'img') { ref.show = true; drawRef(); } } dropPen(); lost = null; hov = null; if (!DRAW.includes(t)) pen = null; mouse = null; drag = null; picked.clear(); snapMark = null; notes = [];
+  if (pen && pen.length > 1 && t !== tool) finish(false); setMove(false); combing = false; $('cComb').setAttribute('aria-pressed', false); tool = t; ruled = null; wsel = null; wtint = null; wparts.clear(); if (t === 'tap') fresh(); if (t === 'erase' || t === 'wand') { fresh(); workOn = ref && (ref.show || !objs.length) ? 'img' : 'sew'; if (workOn === 'img') { ref.show = true; drawRef(); } } dropPen(); lost = null; hov = null; if (!DRAW.includes(t)) pen = null; mouse = null; drag = null; picked.clear(); snapMark = null; notes = [];
   if (DRAW.includes(t) || t === 'brush') fresh(); if (upto !== null) { stop(); upto = null; $('sim').value = plan.cmds.length; }
   if (t === 'node') { more.clear(); readyNodes(cur()); } cv.style.cursor = t === 'hand' ? 'grab' : t === 'select' || t === 'node' ? '' : 'crosshair';
   for (const b of $('tools').children) b.setAttribute('aria-pressed', b.dataset.t === t); if (document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur(); TAP.hov = null; toolOpts(); redraw(); if (t === 'tap') tapStart();

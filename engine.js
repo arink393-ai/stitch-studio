@@ -381,7 +381,7 @@ function bestAngle(rings) {
 const strokeWidth = rings => { const [A, L] = areaPerim(rings); return L ? 2 * A / L : 0; };
 
 /* ---------- 特殊填色與花樣線 ---------- */
-const FILLS = { contour: '同形內縮', circle: '同心圓', spiralfill: '螺旋', radial: '放射狀', crossfill: '十字繡', stipple: '迂迴線（壓線）', motif: '花樣填滿' };
+const FILLS = { contour: '同形內縮', circle: '同心圓', spiralfill: '螺旋', radial: '放射狀', crossfill: '十字繡', stipple: '迂迴線（壓線）', motif: '花樣填滿', fur: '毛流（順著毛的長短針）' };
 const LINES = { motifline: '花樣線', stem: '斜針（莖幹繡）', candle: '結粒' };
 const circ = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n * 2 * Math.PI));
 /** 單位花樣：從 (0,0) 一筆畫到 (1,0) */
@@ -523,6 +523,9 @@ function objectRuns(o, cur) {
         push(objectRuns({ ...o, groups: null, rings: q, type, rule: 'evenodd', angleAuto: false, angle: auto ? bestAngle(q) : o.angle, underlay: o.underlay && strokeWidth(q) >= 1.5 }, cur));
       }
     }
+  } else if (type === 'fur') { // 毛流：順著梳毛的線排長短不一的針，邊緣像毛一樣參差
+    const F = root && root.Fur || typeof require === 'function' && require('./fur.js'), R = o.rings.map(r => ({ pts: clean(r.pts, true) })).filter(r => r.pts.length > 2); if (!F || !R.length) return runs; const raster = (W, H, k, x0, y0) => { const M = new Uint8Array(W * H); for (const [r, sp] of rowSpans(R.map(r => ({ pts: r.pts.map(p => [(p[0] - x0) * k, (p[1] - y0) * k]) })), 1, o.groups ? 'evenodd' : o.rule)) if (r >= 0 && r < H) for (const [a, z] of sp) for (let x = Math.max(0, Math.ceil(a - .5)); x + .5 < z && x < W; x++) M[r * W + x] = 1; return M; };
+    push(F.block(R, raster, bbox(R), { comb: o.comb || (o.guide ? [o.guide] : []), angle: o.angle, spacing: o.spacing, len: o.len, fringe: o.fringe ?? 1, sparse: o.sparse || 0, seed: o.seed || 1, underlay: !!o.underlay }, cur));
   } else if (FILLS[type]) {
     const rings = o.rings.map(r => ({ pts: clean(r.pts, true) })).filter(r => r.pts.length > 2), q = o.groups ? { ...o, rule: 'evenodd' } : o; if (!rings.length) return runs;
     if (o.underlay && ['contour', 'circle', 'spiralfill', 'radial'].includes(type)) push(fillRuns(rings, { angle: 45, spacing: 2.2, rule: q.rule, pull: -.6, len: 3.5, under: true }, cur)); push(specialRuns(type, rings, q, cur));

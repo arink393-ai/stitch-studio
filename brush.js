@@ -1,7 +1,7 @@
 'use strict';
 /* 畫筆：像在紙上畫圖一樣直接刷。「線條」一筆變成緞面，筆壓決定粗細；「塗色」刷過的地方合成一整塊 */
-let paintAs = 'line', paintW = { line: 3, area: 7 }, pressOn = true, touchy = .65; /* 要壓到多重才是最粗：輕 .45、標準 .65、重 .9 */
-const PAINT = { line: [.8, 10], area: [2, 25] }, brushW = () => paintW[paintAs], keepPaint = () => putLS('paint', { paintAs, paintW, pressOn, touchy });
+let paintAs = 'line', paintW = { line: 3, area: 7, fur: 9 }, pressOn = true, touchy = .65; /* 要壓到多重才是最粗：輕 .45、標準 .65、重 .9 */
+const PAINT = { line: [.8, 10], area: [2, 25], fur: [3, 30] }, brushW = () => paintW[paintAs], keepPaint = () => putLS('paint', { paintAs, paintW, pressOn, touchy });
 /** 筆壓 → 粗細比例。平常寫字的力道約 .3～.6，重壓就到最粗 */
 const pressOf = p => .25 + .75 * Math.pow(lim(p / touchy, 0, 1), .8);
 /** 有沒有真的筆壓：滑鼠和手指整筆都是同一個數字 */
@@ -45,11 +45,11 @@ function hollowUnder(n, x, y, r) {
 /** 塗色：和同色、摸得到的色塊合成一塊；中間隔著別的顏色就另開一塊，才不會被蓋住 */
 function paintArea(P, w) {
   const L = [P, ...symMaps().map(f => P.map(f))], h = w / 2 + .1, strokes = L.map(s => { const b = S.bbox([{ pts: s }]); return { stroke: s, w, rings: [{ closed: true, pts: [[b.x0 - h, b.y0 - h], [b.x1 + h, b.y1 + h]] }] }; });
-  const made = fillSlits(evenEdge(bool(strokes, [], 'source-over', FINE), Math.min(1.5, w * .25)), L, w); if (!made.length) return; const probe = { ...DEF, kind: 'fill', type: fillType, rings: made, rule: 'evenodd', color: ink, id: -1 }; if (ref && ref.show && autoInk) likeRef(probe);
+  const made = fillSlits(evenEdge(bool(strokes, [], 'source-over', FINE), Math.min(1.5, w * .25)), L, w); if (!made.length) return; const fur = paintAs === 'fur', combs = fur ? L.filter(s => s.length > 2 && runLenOf(s) > 2).map(softGuide) : [], probe = { ...DEF, kind: 'fill', type: fur ? 'fur' : fillType, rings: made, rule: 'evenodd', color: ink, id: -1 }; if (ref && ref.show && autoInk) likeRef(probe);
   const wide = bool([{ rings: made, rule: 'evenodd' }], rimOf(made, 1.2), 'source-over', FINE), meet = o => bool([{ rings: o.color === probe.color ? wide : made, rule: 'evenodd' }], /* 同色差一條細縫也算接上 */ [{ rings: o.rings, rule: o.rule }], 'destination-in', FINE).length > 0, up = objs.filter(o => !isOff(o)).reverse(); let to = null; const bm = S.bbox(wide), apartBox = o => { const b = S.bbox(o.rings); return b.x0 > bm.x1 || b.x1 < bm.x0 || b.y0 > bm.y1 || b.y1 < bm.y0; };
-  for (const o of up) { if (o.kind !== 'fill' || apartBox(o) || !meet(o)) continue; if (o.color === probe.color && !isLocked(o) && !o.text && !o.fx && !o.auto) to = o; break; }
-  if (to) { setShape(to, fillSlits(evenEdge(bool([to], [{ rings: made, rule: 'evenodd' }], 'source-over', FINE), .4), L, w)); sel = to.id; more.clear(); return commit(); }
-  const n = add({ name: '塗色', kind: 'fill', type: fillType, ...(fillGap && { spacing: fillGap }), rings: made, rule: 'evenodd', color: probe.color }); n.name += ' ' + objs.filter(q => q.name.startsWith('塗色')).length; placeNew(n); commit();
+  for (const o of up) { if (o.kind !== 'fill' || apartBox(o) || !meet(o)) continue; if (o.color === probe.color && !isLocked(o) && !o.text && !o.fx && !o.auto && (o.type === 'fur') === fur) to = o; break; }
+  if (to) { if (fur) to.comb = [...(to.comb || []), ...combs].slice(-60); setShape(to, fillSlits(evenEdge(bool([to], [{ rings: made, rule: 'evenodd' }], 'source-over', FINE), .4), L, w)); sel = to.id; more.clear(); return commit(); }
+  const n = add({ name: fur ? '毛流' : '塗色', kind: 'fill', type: probe.type, ...(fur && { comb: combs, fringe: 1, len: 3.2, underlay: true }), ...(fillGap && { spacing: fillGap }), rings: made, rule: 'evenodd', color: probe.color }); n.name += ' ' + objs.filter(q => q.name.startsWith(n.name)).length; placeNew(n); commit();
 }
 /** 圓頭會往內收，先把兩端各往外接半個筆寬，放開後的長度才和畫的時候一樣 */
 function longEnds(N, a, z) { const C = curvePts(N, false), out = (p, q, h) => { const l = near(p, q) || 1; return [p[0] + (p[0] - q[0]) / l * h, p[1] + (p[1] - q[1]) / l * h, 0]; }, far = L => L.find(p => near(p, L[0]) * zoom > 6) || L[L.length - 1], R = C.slice().reverse(), M = N.map((p, i) => i && i < N.length - 1 ? p.slice() : [p[0], p[1], 1]); return [out(C[0], far(C), a), ...M, out(R[0], far(R), z)]; }
@@ -67,7 +67,7 @@ function brushMove(d, e) { for (const c of allMoves(e)) { const q = inv(c), z = 
 function brushUp(d) {
   if (d.P.every(p => !p[2])) for (const p of d.P) p[2] = .5; // 沒有筆壓的筆
   const w = brushW(); if (d.tidy) { d.P = d.P.map(p => p); if (d.tidy.line) d.P.shape = [d.P[0], d.P[d.P.length - 1]].map(p => [p[0], p[1], 0]); else if (d.tidy.corner) d.P.shape = d.tidy.pts.slice(0, -1).map(p => [p[0], p[1], 0]); else if (d.tidy.oval) d.P.shape = toNodes({ closed: true, pts: d.tidy.pts.slice(0, -1) }, .05); }
-  if (paintAs === 'area') { const P = d.P.length < 3 || d.tidy ? d.P.map(p => [p[0], p[1]]) : curvePts(fitStroke(d.P, zoom, Math.min(smooth, 4), false), false); return paintArea(P, w); } paintLine(d.P, w);
+  if (paintAs !== 'line') { const P = d.P.length < 3 || d.tidy ? d.P.map(p => [p[0], p[1]]) : curvePts(fitStroke(d.P, zoom, Math.min(smooth, 4), false), false); return paintArea(P, w); } paintLine(d.P, w);
 }
 /** 停筆不動時呼叫：把目前這一筆拉直或變圓 */
 function holdTidy() {
@@ -86,9 +86,9 @@ function drawBrush() {
   else if (mouse) { g.lineWidth = 1.5; g.strokeStyle = '#1c2b33'; g.beginPath(); g.arc(X(mouse[0]), Y(mouse[1]), w / 2 * zoom, 0, 7); g.stroke(); } g.lineCap = 'butt'; g.lineJoin = 'miter';
 }
 function brushOpts(lab, O) {
-  const s = mk('select'); s.add(new Option('線條（緞面）', 'line')); s.add(new Option('塗色（色塊）', 'area')); s.value = paintAs; s.onchange = () => { paintAs = s.value; keepPaint(); toolOpts(); draw(); }; lab('畫成', s);
+  const s = mk('select'); s.add(new Option('線條（緞面）', 'line')); s.add(new Option('塗色（色塊）', 'area')); s.add(new Option('毛流（順著筆畫長毛）', 'fur')); s.value = paintAs; s.onchange = () => { paintAs = s.value; keepPaint(); toolOpts(); draw(); }; lab('畫成', s);
   const c = lab('線色', mk('input', { type: 'color', value: ink })); c.onchange = () => { ink = c.value; autoInk = false; toolOpts(); }; if (ref) { const a = lab('', mk('input', { type: 'checkbox', checked: autoInk })); a.after('照底圖取色'); a.onchange = () => { autoInk = a.checked; }; }
   const [lo, hi] = PAINT[paintAs], b = mk('input', { type: 'range', min: lo, max: hi, step: .1, value: brushW() }), t = mk('span', { textContent: brushW() + ' mm', style: 'flex:none;width:54px' }); lab('粗細', b); O.append(t); b.oninput = () => { paintW[paintAs] = +b.value; t.textContent = b.value + ' mm'; keepPaint(); draw(); };
   smoothOpt(lab, O); if (paintAs === 'line') { const p = lab('', mk('input', { type: 'checkbox', checked: pressOn })); p.after('筆壓'); p.parentNode.title = '用觸控筆或手繪板時，下筆越重線越粗'; p.onchange = () => { pressOn = p.checked; keepPaint(); }; }
 }
-function initBrush() { const s = LS('paint') || {}, v = s.paintW || {}; if ([.45, .65, .9].includes(s.touchy)) touchy = s.touchy; if (PAINT[s.paintAs]) paintAs = s.paintAs; if (typeof s.pressOn === 'boolean') pressOn = s.pressOn; for (const k of ['line', 'area']) if (Number.isFinite(v[k])) paintW[k] = lim(v[k], ...PAINT[k]); }
+function initBrush() { const s = LS('paint') || {}, v = s.paintW || {}; if ([.45, .65, .9].includes(s.touchy)) touchy = s.touchy; if (PAINT[s.paintAs]) paintAs = s.paintAs; if (typeof s.pressOn === 'boolean') pressOn = s.pressOn; for (const k of ['line', 'area', 'fur']) if (Number.isFinite(v[k])) paintW[k] = lim(v[k], ...PAINT[k]); }

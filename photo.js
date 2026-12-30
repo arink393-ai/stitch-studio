@@ -427,6 +427,6 @@ function figure(d0, W0, H0) {
   const on = new Uint8Array(W0 * H0); let x0 = W0, y0 = H0, x1 = -1, y1 = -1; const f2 = Float32Array.from(M), g2 = boxBlur(f2, W, H, 1); for (let y = 0; y < H0; y++) for (let x = 0; x < W0; x++) { const X = Math.max(0, Math.min(W - 1.001, (x + .5) / k - .5)), Y = Math.max(0, Math.min(H - 1.001, (y + .5) / k - .5)), i = Math.floor(X), j = Math.floor(Y), a = X - i, b = Y - j, p = j * W + i, v = (g2[p] * (1 - a) + g2[p + 1] * a) * (1 - b) + (g2[p + W] * (1 - a) + g2[p + W + 1] * a) * b; if (v > .5) { on[y * W0 + x] = 1; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
   return { on, share: area / N, x0: x0 / W0, y0: y0 / H0, x1: (x1 + 1) / W0, y1: (y1 + 1) / H0 };
 }
-const API = { relight, figure, subject, crossGrid, segment, cartoon, looksDrawn, lab, lines, flatten };
+const API = { kmeans, components, edt, maxFilter, relight, figure, subject, crossGrid, segment, cartoon, looksDrawn, lab, lines, flatten };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Photo = API;
 })(typeof self !== 'undefined' ? self : this);
