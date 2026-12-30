@@ -59,11 +59,14 @@ function fancyProps(o, t, { field, pr, chk }) {
   }
   if (t === 'crossfill') pr('每格大小（mm）', 'cell', 1, 8, .25); if (t === 'stipple') { pr('線的間隔（mm）', 'cell', 1, 15, .5); pr('針長（mm）', 'runLen', 1, 4, .5); }
   if (t === 'motif' || t === 'motifline') { const s = mk('select'); for (const [k, [n]] of Object.entries(S.MOTIFS)) s.add(new Option(n, k)); s.value = o.motif; s.onchange = () => { o.motif = s.value; commit(); }; field('圖案', s, true); pr('圖案大小（mm）', 'cell', 2, 20, .5); if (t === 'motif') pr('角度（度）', 'angle', -180, 180, 15); }
+  if (t === 'hair') { pr('毛的長度（mm）', 'fringe', .8, 4, .25); pr('毛的間隔（mm，越小越密）', 'spacing', .5, 5, .1); pr('毛往外張開（度，正負是兩側）', 'lean', -90, 90, 5); $('props').append(mk('div', { className: 'row' }, button('毛換另一側', '毛從線的另一邊長出來', () => { o.lean = -(o.lean ?? -15); commit(); }), button('加深淺毛', '疊上深色毛和淺色毛，看起來更立體', () => addShades(o)))); }
   if (t === 'stem') pr('寬度（mm）', 'width', .5, 5, .25); if (t === 'candle') pr('結粒間隔（mm）', 'cell', 1.5, 15, .5);
 }
 
+/** 改成毛邊時給合適的起始值 */
+function hairStart(o) { if (o.type !== 'hair' || Number.isFinite(o.lean)) return; o.fringe = 2.5; o.lean = -15; o.spacing = Math.max(.9, o.spacing); }
 /** 在毛流色塊上疊稀疏的深、淺兩層毛 */
-function addShades(o) { const at = objs.indexOf(o), tone = k => '#' + [1, 3, 5].map(i => { const v = parseInt(o.color.substr(i, 2), 16); return Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)).toString(16).padStart(2, '0'); }).join(''), mk1 = (name, k, sparse, seed) => ({ ...structuredClone(o), id: uid++, name: `${o.name}・${name}`, color: tone(k), sparse, seed, underlay: false, fringe: Math.min(4, (o.fringe ?? 1) * .8) }); objs.splice(at + 1, 0, mk1('深毛', -.28, .2, 31), mk1('淺毛', .38, .2, 47)); commit(); }
+function addShades(o) { const at = objs.indexOf(o), tone = k => '#' + [1, 3, 5].map(i => { const v = parseInt(o.color.substr(i, 2), 16); return Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)).toString(16).padStart(2, '0'); }).join(''), mk1 = (name, k, sparse, seed) => ({ ...structuredClone(o), id: uid++, name: `${o.name}・${name}`, color: tone(k), seed, ...(o.type === 'hair' ? { spacing: Math.min(5, o.spacing * 1.6) } : { sparse, underlay: false, fringe: Math.min(4, (o.fringe ?? 1) * .8) }) }); objs.splice(at + 1, 0, mk1('深毛', -.28, .2, 31), mk1('淺毛', .38, .2, 47)); commit(); }
 /* ---------- 線色盤 ---------- */
 function setInk(c) { const L = selected(); if (L.length) { for (const o of L) if (!isLocked(o)) o.color = c; commit(); } else { ink = c; autoInk = false; toolOpts(); drawPal(); } }
 function drawPal() { const c = (cur() ? cur().color : ink).toLowerCase(); let hit = 0; [...$('pal').children].forEach((b, i) => { const on = b.dataset.c === c; if (on) hit = i + 1; b.setAttribute('aria-pressed', on); }); const k = S.pecIndex([c])[0]; $('palNow').textContent = `目前 ${c}` + (hit ? `，Brother 色票 ${hit}` : `，匯出 PES 時會用最接近的 Brother 色票 ${k}`); }

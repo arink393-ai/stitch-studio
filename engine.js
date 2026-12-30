@@ -284,8 +284,8 @@ function taperRing(P, kind, w) {
 /** 兩端各縮短 d（太短的線不縮），底層針才不會從線的頭尾露出來 */
 function inset(P, d) { const cut = P => { let l = d; for (let i = 1; i < P.length; i++) { const m = dist(P[i - 1], P[i]); if (m > l) return [lerp(P[i - 1], P[i], l / m), ...P.slice(i)]; l -= m; } return P; }, L = P.reduce((s, p, i) => i ? s + dist(P[i - 1], p) : 0, 0); return L < d * 4 ? P : cut(cut(P).reverse()).reverse(); }
 function lineRuns(r, o, cur) {
-  const q = orient(r, cur, o.dir, o.exact); if (!q) return []; let { P, closed } = q;
-  if (o.type === 'estitch') return [estitch(P, o)]; if (LINES[o.type]) return [fancyLine(o.type, P, o)];
+  const q = orient(r, cur, o.type === 'hair' ? o.dir || 'f' : o.dir, o.exact); /* 毛順著畫線的方向長 */ if (!q) return []; let { P, closed } = q;
+  if (o.type === 'estitch') return [estitch(P, o)]; if (o.type === 'hair') return [hairLine(P, o)]; if (LINES[o.type]) return [fancyLine(o.type, P, o)];
   if (o.type === 'zigzag') o = { ...o, type: 'satinline', spacing: o.len, underlay: false };
   if (o.type !== 'satinline') {
     const R = runPts(P, o.len); if (o.type === 'run') return [R];
@@ -382,8 +382,20 @@ const strokeWidth = rings => { const [A, L] = areaPerim(rings); return L ? 2 * A
 
 /* ---------- 特殊填色與花樣線 ---------- */
 const FILLS = { contour: '同形內縮', circle: '同心圓', spiralfill: '螺旋', radial: '放射狀', crossfill: '十字繡', stipple: '迂迴線（壓線）', motif: '花樣填滿', fur: '毛流（順著毛的長短針）' };
-const LINES = { motifline: '花樣線', stem: '斜針（莖幹繡）', candle: '結粒' };
+const LINES = { motifline: '花樣線', stem: '斜針（莖幹繡）', candle: '結粒', hair: '毛邊（耳脊、尾巴的毛）' };
 const circ = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n * 2 * Math.PI));
+/** 毛邊：沿著線一根一根繡毛，繡到毛尖就退回接下一根的毛根，中間不用剪線 */
+function hairLine(P, o) {
+  let s = (Math.imul(o.seed || 1, 2654435761) ^ 0x5bd1e995) >>> 0; const R = (a, b) => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return a + (b - a) * s / 4294967296; }, len = o.fringe || 2.5, gap = Math.max(.5, o.spacing), lean = (o.lean ?? -15) * Math.PI / 180, wide = Math.min(.8, len * .25), S = [0]; for (let i = 1; i < P.length; i++) S.push(S[i - 1] + dist(P[i - 1], P[i]));
+  const T = S[S.length - 1], out = [], at = d => { d = Math.max(0, Math.min(T, d)); let i = 1; while (i < P.length - 1 && S[i] < d) i++; const a = P[i - 1], b = P[i], l = dist(a, b) || 1, f = (d - S[i - 1]) / l; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, Math.atan2(b[1] - a[1], b[0] - a[0])]; };
+  const put = p => { const z = out[out.length - 1]; if (!z || dist(z, p) > .25) out.push(p); };
+  let w = 0, last = null; for (let d = 0; d <= T + 1e-6; d += gap * R(.75, 1.25)) { // 從原來那根毛退回去，只在毛根旁跨一小步，才看不出連接的線
+    w = Math.max(-wide, Math.min(wide, w + R(-.65, .65))); const [x, y, t] = at(d), b = [x - Math.sin(t) * w, y + Math.cos(t) * w], g = t + lean + R(-.17, .17), l = len * R(.65, 1.1), c = Math.cos(g), z = Math.sin(g), n = Math.ceil(l / 3.8);
+    if (last) { const m = Math.max(0, Math.min(last.l, (b[0] - last.b[0]) * last.c + (b[1] - last.b[1]) * last.z + Math.min(1.1, len * .35) * Math.cos(lean) ** 4)); if (last.l - m > 3.8) put([last.b[0] + last.c * (last.l + m) / 2, last.b[1] + last.z * (last.l + m) / 2]); put([last.b[0] + last.c * m, last.b[1] + last.z * m]); }
+    put(b); for (let i = 1; i <= n; i++) put([b[0] + c * l * i / n, b[1] + z * l * i / n]); last = { b, c, z, l };
+  }
+  return out;
+}
 /** 單位花樣：從 (0,0) 一筆畫到 (1,0) */
 const MOTIFS = {
   flower: ['小花', [[0, 0], ...circ(60, t => { const r = .4 * Math.abs(Math.sin(2.5 * t)); return [.5 + r * Math.cos(t), r * Math.sin(t)]; }), [1, 0]]],
@@ -548,7 +560,7 @@ function objectRuns(o, cur) {
     while (rest.length) {
       let b = 0, bd = Infinity;
       rest.forEach((r, i) => { const E = r.closed ? r.pts : [r.pts[0], r.pts[r.pts.length - 1]]; for (const p of E) { const d = dist(p, cur); if (d < bd) { bd = d; b = i; } } });
-      push(lineRuns(rest.splice(b, 1)[0], { type, len: o.runLen, cell: o.cell, motif: o.motif, spacing: o.spacing, width: o.width, taper: o.taper, pull: o.pull, underlay: o.underlay, dir: o.dir, exact: o.exact }, cur));
+      push(lineRuns(rest.splice(b, 1)[0], { type, len: o.runLen, cell: o.cell, motif: o.motif, spacing: o.spacing, width: o.width, taper: o.taper, pull: o.pull, underlay: o.underlay, dir: o.dir, exact: o.exact, fringe: o.fringe, lean: o.lean, seed: o.seed }, cur));
     }
   }
   return runs;

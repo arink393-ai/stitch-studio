@@ -147,7 +147,7 @@ function ovalNodes(x, y, a, b) { const k = .5523; a = Math.abs(a); b = Math.abs(
 function shapeOf(P, t, closed) {
   const arms = P.some(p => p[3] || p[4] || p[5] || p[6]), ring = c => { const r = { closed: c, nodes: P, pts: [] }; renode({}, r); return r; }, no = err => ({ err }); let o = null, note = '';
   if (t === 'fill') { if (P.length < (arms ? 2 : 3)) return no('色塊至少要 3 個點，或 2 個有控制桿的點。'); o = { name: '色塊', kind: 'fill', type: fillType, ...(fillGap && { spacing: fillGap }), rings: [ring(true)] }; }
-  else if (t === 'line') { if (P.length < 2) return no(''); const c = closed && P.length > (arms ? 1 : 2); o = { name: '線條', kind: 'line', type: lineType, width: lineW, ...(lineTaper && !c && lineType === 'satinline' && { taper: lineTaper }), rings: [ring(c)] }; }
+  else if (t === 'line') { if (P.length < 2) return no(''); const c = closed && P.length > (arms ? 1 : 2); o = { name: '線條', kind: 'line', type: lineType, width: lineW, ...(lineTaper && !c && lineType === 'satinline' && { taper: lineTaper }), ...(lineType === 'hair' && { fringe: 2.5, lean: -15, spacing: .9 }), rings: [ring(c)] }; }
   else if (t === 'column') { if (P.length < 4) return no('緞面柱至少要兩對、共 4 個點。'); const [A, B] = pairs(P); o = { name: '緞面柱', kind: 'column', type: 'column', ...(colTaper && { taper: colTaper }), rings: [A, B].map(N => ({ closed: false, nodes: N, pts: [] })) }; o.rings.forEach(r => renode(o, r)); if (P.length % 2) note = '最後一個點沒有成對，已略過。'; }
   else if (t === 'manual') { if (P.length < 2) return no(''); o = { name: '逐針', kind: 'manual', type: 'raw', rings: [{ closed: false, pts: P.map(p => [p[0], p[1]]) }] }; }
   else if (t === 'hole') { if (P.length < (arms ? 2 : 3)) return no('洞至少要 3 個點，或 2 個有控制桿的點。'); o = { rings: [ring(true)] }; }
